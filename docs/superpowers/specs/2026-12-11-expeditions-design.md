@@ -102,6 +102,19 @@ No new permission.
 addition but is **left to the builder as optional** so the count of
 commendations (72) is not changed without the owner deciding.
 
+## Unlocking, and the first relocation (my reading of the owner's request)
+
+The first relocation becomes a soft wall, then everything is normal:
+- Before it, the last two vessels and the last few upgrades show as "needs a
+  new belt" and cannot be bought. A short journal line explains it.
+- The first relocation unlocks the Expeditions card (and, in phase 2, the
+  rival). Before then the card is hidden.
+- After it, everything is open and relocating is optional, as today.
+- Exactly which vessels and upgrades are locked is left to the builder (guide:
+  the wall should bite around the time the first survey point is affordable,
+  about 30 minutes of active play, so it never feels like a long block).
+- This is my call from the owner's wording; the owner has not confirmed it.
+
 ## Save and tests
 
 - New `S.expedition` object: `{ trip, risky, bias, endsAt, ore?:no, outcome }`
