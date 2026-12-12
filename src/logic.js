@@ -6,7 +6,7 @@
 import {
   GENS, UPS, ACHS, MILESTONES, GROWTH, OFFLINE_CAP, OFFLINE_RATE, PRESTIGE_BASE, PRESTIGE_GROWTH_DIV, PRESTIGE_GROWTH_POW,
   FRENZY_MULT, FRENZY_MAX_MS, SKINS, ACH_BONUS, ACH_GIFT, RANKS, CHAIN_TITLES, JOURNAL, SURVEY_BONUS, MAX_BUY, MISSION_TYPES, TAP_TARGETS,
-  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS, TRIPS, TRIP_RISKY, TRIP_BIAS,
+  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS, TRIPS, TRIP_RISKY, TRIP_BIAS, FIRST_BELT,
 } from './data.js';
 
 /* ---------- random ---------- */
@@ -152,8 +152,13 @@ export function nextUpgrade(S) {
   return up ? { up, ore: up.cost * 0.3 } : null;
 }
 
-/** Mutates S. Returns { ok, n, cost, milestones: [k...] }. */
+/** The last vessels and upgrades wait for the first relocation. A vessel you already own stays buyable. */
+export const vesselNeedsBelt = (S, g) => S.runs < 1 && FIRST_BELT.vessels.includes(g.id) && own(S, g.id) === 0;
+export const upgradeNeedsBelt = (S, u) => S.runs < 1 && u.cost >= FIRST_BELT.upCost && !S.ups[u.id];
+
+/** Mutates S. Returns { ok, n, cost, milestones: [k...] }, plus belt: true when it is waiting for the first relocation. */
 export function buyVessel(S, g, mode) {
+  if (vesselNeedsBelt(S, g)) return { ok: false, n: 0, cost: 0, milestones: [], belt: true };
   const n = buyQty(S, g, mode), cost = bulkCost(S, g, n);
   if (S.ore < cost) return { ok: false, n, cost, milestones: [] };
   S.ore -= cost;
@@ -164,7 +169,7 @@ export function buyVessel(S, g, mode) {
 }
 
 export function buyUpgrade(S, u) {
-  if (S.ups[u.id] || S.ore < u.cost) return false;
+  if (S.ups[u.id] || S.ore < u.cost || upgradeNeedsBelt(S, u)) return false;
   S.ore -= u.cost;
   S.ups[u.id] = true;
   return true;

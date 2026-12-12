@@ -1709,6 +1709,68 @@ describe('expeditions', () => {
   });
 });
 
+describe('first belt gate', () => {
+  const rich = () => { const S = L.fresh(0); S.ore = 1e15; S.total = 1e15; return S; };
+  const gen = (id) => GENS.find((g) => g.id === id);
+  const up = (id) => UPS.find((u) => u.id === id);
+
+  it('keeps the foundry and the collector out of reach before the first relocation', () => {
+    for (const id of ['foundry', 'collector']) {
+      const S = rich(), r = L.buyVessel(S, gen(id), 1);
+      expect(r).toMatchObject({ ok: false, belt: true });
+      expect(S.ore).toBe(1e15);
+      expect(L.own(S, id)).toBe(0);
+    }
+  });
+
+  it('keeps upgrades costing 600,000 or more out of reach, but not cheaper ones', () => {
+    const S = rich();
+    expect(L.buyUpgrade(S, up('tune2'))).toBe(false);
+    expect(S.ups.tune2).toBeUndefined();
+    expect(L.buyUpgrade(S, up('plasma'))).toBe(true);
+    expect(L.upgradeNeedsBelt(S, up('tune2'))).toBe(true);
+    expect(L.upgradeNeedsBelt(S, up('plasma'))).toBe(false);
+  });
+
+  it('lets everything be bought after the first relocation', () => {
+    const S = rich(); S.runs = 1;
+    expect(L.buyVessel(S, gen('foundry'), 1).ok).toBe(true);
+    expect(L.buyVessel(S, gen('collector'), 1).ok).toBe(true);
+    expect(L.buyUpgrade(S, up('tune2'))).toBe(true);
+    expect(L.vesselNeedsBelt(S, gen('foundry'))).toBe(false);
+  });
+
+  it('lets a first-run player who already owns a gated vessel keep buying it', () => {
+    const S = rich(); S.owned = { foundry: 2 };
+    expect(L.vesselNeedsBelt(S, gen('foundry'))).toBe(false);
+    expect(L.buyVessel(S, gen('foundry'), 1).ok).toBe(true);
+    expect(L.own(S, 'foundry')).toBe(3);
+    expect(L.vesselNeedsBelt(S, gen('collector'))).toBe(true);
+  });
+
+  it('opens up for good once you relocate', () => {
+    const S = L.fresh(0); S.ore = 1e15; S.total = 5e6;
+    expect(L.relocate(S)).toBeGreaterThan(0);
+    S.ore = 1e15;
+    expect(L.buyVessel(S, gen('collector'), 1).ok).toBe(true);
+  });
+});
+
+describe('first belt gate pacing', () => {
+  it('does not delay the first relocation: 1,000,000 ore arrives as fast with the gate as without', () => {
+    const open = simulate({ milestones: [1e6], tapsPerSec: 3, waitForBest: false });
+    const gated = simulate({ milestones: [1e6], tapsPerSec: 3, waitForBest: false, firstRun: true });
+    expect(gated[1e6]).toBeDefined();
+    expect(gated[1e6]).toBeLessThanOrEqual(open[1e6] + 1);
+  });
+
+  it('does slow a first run that tries to go far without relocating', () => {
+    const open = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false });
+    const gated = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false, firstRun: true, maxMinutes: 400 });
+    expect(gated[1e9] === undefined || gated[1e9] > open[1e9]).toBe(true);
+  });
+});
+
 describe('cargo pod (rewarded ad)', () => {
   it('pays 13 minutes of output with a 300 t floor', () => {
     expect(L.podReward(state())).toBe(300);

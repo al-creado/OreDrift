@@ -1,5 +1,5 @@
 import { GENS, UPS } from '../src/data.js';
-import { fresh, ops, own, unitCost, bulkCost, tap, gain, checkAch, ensureDaily } from '../src/logic.js';
+import { fresh, ops, own, unitCost, bulkCost, tap, gain, checkAch, ensureDaily, vesselNeedsBelt, upgradeNeedsBelt } from '../src/logic.js';
 
 /**
  * Greedy player: once per simulated second it earns, then buys the item with the best
@@ -7,7 +7,7 @@ import { fresh, ops, own, unitCost, bulkCost, tap, gain, checkAch, ensureDaily }
  * instead of buying a cheaper one. `tapsPerSec` models active tapping.
  * Returns the minute at which total ore first reached each milestone.
  */
-export function simulate({ milestones, tapsPerSec = 0, waitForBest = true, maxMinutes = 400 }) {
+export function simulate({ milestones, tapsPerSec = 0, waitForBest = true, maxMinutes = 400, firstRun = false }) {
   const S = fresh(0);
   const date = new Date(2026, 0, 1);
   ensureDaily(S, date);
@@ -26,8 +26,9 @@ export function simulate({ milestones, tapsPerSec = 0, waitForBest = true, maxMi
     checkAch(S);
     for (;;) {
       const items = [];
-      for (const g of GENS) items.push({ g, cost: unitCost(S, g) });
-      for (const u of UPS) if (!S.ups[u.id]) items.push({ u, cost: u.cost });
+      // `firstRun` plays under the first-belt gate (the last vessels and upgrades wait for a relocation); the default ignores it
+      for (const g of GENS) if (!(firstRun && vesselNeedsBelt(S, g))) items.push({ g, cost: unitCost(S, g) });
+      for (const u of UPS) if (!S.ups[u.id] && !(firstRun && upgradeNeedsBelt(S, u))) items.push({ u, cost: u.cost });
       let best = null, bestPay = Infinity;
       for (const it of items) {
         const d = gainOf(it);
