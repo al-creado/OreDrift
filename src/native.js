@@ -59,7 +59,8 @@ export function watchBackButton(getTab, goFleet, closeOverlay) {
 }
 
 /* ---------- optional reminders ---------- */
-const ID_SUPPLY = 1, ID_CAP = 2, ID_POD = 3;
+const ID_SUPPLY = 1, ID_CAP = 2, ID_POD = 3, ID_TRIP = 4;
+export const REMINDER_IDS = [ID_SUPPLY, ID_CAP, ID_POD, ID_TRIP];
 
 /** Asks for permission. Call only after the player turns reminders on. Resolves to true when granted. */
 export async function requestNotifyPermission() {
@@ -72,27 +73,30 @@ export async function requestNotifyPermission() {
 }
 
 export const cancelReminders = () => (isNative()
-  ? quiet(LocalNotifications.cancel({ notifications: [{ id: ID_SUPPLY }, { id: ID_CAP }, { id: ID_POD }] }))
+  ? quiet(LocalNotifications.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }))
   : Promise.resolve());
 
 /**
- * Schedules (replacing earlier ones) a supply-drop reminder for 10:00 on the next local day
- * and a "hold is full" note when offline earnings reach the 8 h cap. `hasFleet` skips the second if nothing mines.
- * `podAt` (ms, or 0) schedules "your cargo pod is ready" for when its cooldown ends; pass 0 when it is already ready.
+ * The notifications to schedule: a supply-drop reminder for 10:00 on the next local day, a "hold is full" note when offline
+ * earnings reach the 8 h cap (`hasFleet` skips it if nothing mines), "your cargo pod is ready" for when its cooldown ends
+ * (`podAt`, ms, or 0), and "your expedition is back" for when the trip returns (`tripAt`, ms, or 0). Times under a minute away are skipped.
  */
-export async function scheduleReminders(now, hasFleet, podAt = 0) {
-  if (!isNative()) return;
-  await cancelReminders();
+export function reminderList(now, hasFleet, podAt = 0, tripAt = 0) {
   const t = new Date(now);
   const tomorrow = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 10, 0, 0);
   // isExactNotification:false keeps these as normal inexact alarms. The default (exact) would send the player to
   // Android's "Alarms and reminders" settings screen every time the app goes to the background.
-  const list = [{ id: ID_SUPPLY, title: 'Ore Drift', body: 'Your daily supply drop is ready.', isExactNotification: false, schedule: { at: tomorrow, allowWhileIdle: true } }];
-  if (hasFleet) {
-    list.push({ id: ID_CAP, title: 'Ore Drift', body: 'Your hold is full. Offline mining has reached its 8 hour limit.', isExactNotification: false, schedule: { at: new Date(now + 8 * 3600 * 1000), allowWhileIdle: true } });
-  }
-  if (podAt > now + 60 * 1000) {
-    list.push({ id: ID_POD, title: 'Ore Drift', body: 'Your cargo pod is ready.', isExactNotification: false, schedule: { at: new Date(podAt), allowWhileIdle: true } });
-  }
-  await quiet(LocalNotifications.schedule({ notifications: list }));
+  const note = (id, body, at) => ({ id, title: 'Ore Drift', body, isExactNotification: false, schedule: { at, allowWhileIdle: true } });
+  const list = [note(ID_SUPPLY, 'Your daily supply drop is ready.', tomorrow)];
+  if (hasFleet) list.push(note(ID_CAP, 'Your hold is full. Offline mining has reached its 8 hour limit.', new Date(now + 8 * 3600 * 1000)));
+  if (podAt > now + 60 * 1000) list.push(note(ID_POD, 'Your cargo pod is ready.', new Date(podAt)));
+  if (tripAt > now + 60 * 1000) list.push(note(ID_TRIP, 'Your expedition is back.', new Date(tripAt)));
+  return list;
+}
+
+/** Schedules (replacing earlier ones) the reminders from `reminderList`. */
+export async function scheduleReminders(now, hasFleet, podAt = 0, tripAt = 0) {
+  if (!isNative()) return;
+  await cancelReminders();
+  await quiet(LocalNotifications.schedule({ notifications: reminderList(now, hasFleet, podAt, tripAt) }));
 }

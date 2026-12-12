@@ -322,6 +322,26 @@ function onClaimSupply() {
   refresh(); save();
 }
 
+/** Sends the crew out. Returns true when a trip started (the panel closes on true). */
+function onStartTrip(pick) {
+  const now = Date.now();
+  if (!L.startTrip(S, pick, now, Math.random())) return false;
+  ui.toast('Expedition sent. Back in ' + L.fmtDur(Math.ceil(L.tripState(S, now).msLeft / 1000)) + '.', 3500);
+  sounds.buy();
+  refresh(); save();
+  return true;
+}
+
+function onCollectTrip() {
+  const r = L.collectTrip(S, Date.now());
+  if (!r) return;
+  ui.toast(r.lost
+    ? 'The crew came back empty-handed. Better luck next trip.'
+    : 'Expedition back: +' + L.fmt(r.ore) + ' t and ' + r.data + ' research data.', 4500);
+  if (!r.lost) sounds.claim();
+  refresh(); save();
+}
+
 const podInfo = (now) => (rewardsOpen() ? { reward: L.podReward(S), waitMs: L.podWaitMs(S, now), free: L.adsRemoved(S) } : null);
 
 async function onWatchPod() {
@@ -422,7 +442,8 @@ function onHide() {
   save();
   if (S.notify) {
     const podAt = rewardsOpen() && L.podWaitMs(S, now) > 0 ? S.podReadyAt : 0; // only remind while the pod is cooling down
-    native.scheduleReminders(now, L.fleetCount(S) > 0, podAt);
+    const tripAt = S.expedition && S.expedition.endsAt > now ? S.expedition.endsAt : 0; // only remind while a trip is still out
+    native.scheduleReminders(now, L.fleetCount(S) > 0, podAt, tripAt);
   }
 }
 
@@ -469,7 +490,7 @@ async function boot() {
   ui = createUI({
     getState: () => S,
     retroLeft: () => retroLeft(Date.now()),
-    onBuy, onBuyUp, onClaimMission, onClaimWeekly, onSwapMission, onSwapWeekly, rewardsOpen, onClaimChest, onClaimSupply, onClaimAch, onBuySkin, onWearSkin, onTutorialDone, onRelocate, onWipe, onToggleSound, onToggleHaptics, onToggleMusic,
+    onBuy, onBuyUp, onClaimMission, onClaimWeekly, onSwapMission, onSwapWeekly, rewardsOpen, onClaimChest, onClaimSupply, onStartTrip, onCollectTrip, onClaimAch, onBuySkin, onWearSkin, onTutorialDone, onRelocate, onWipe, onToggleSound, onToggleHaptics, onToggleMusic,
     onOpenJournal: () => { S.journalSeen = L.journalCount(S); save(); refresh(); },
     onToggleNotify: native.isNative() ? onToggleNotify : null,
     onRefresh: refresh,
