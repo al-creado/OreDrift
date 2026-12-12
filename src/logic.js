@@ -6,7 +6,7 @@
 import {
   GENS, UPS, ACHS, MILESTONES, GROWTH, OFFLINE_CAP, OFFLINE_RATE, PRESTIGE_BASE, PRESTIGE_GROWTH_DIV, PRESTIGE_GROWTH_POW,
   FRENZY_MULT, FRENZY_MAX_MS, SKINS, ACH_BONUS, ACH_GIFT, RANKS, CHAIN_TITLES, JOURNAL, SURVEY_BONUS, MAX_BUY, MISSION_TYPES, TAP_TARGETS,
-  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS,
+  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS, TRIPS, TRIP_RISKY, TRIP_BIAS,
 } from './data.js';
 
 /* ---------- random ---------- */
@@ -752,6 +752,54 @@ export function claimPod(S, now) {
   gain(S, g, true);
   S.podReadyAt = now + POD_COOLDOWN_MS;
   return g;
+}
+
+/* ---------- expeditions ---------- */
+/** Expeditions open with the first relocation. */
+export const expeditionsUnlocked = (S) => S.runs >= 1;
+export const tripById = (id) => TRIPS.find((t) => t.id === id);
+
+/** What a trip would pay right now, if its crew comes back: { ore, data }. Ore follows the output you have when you collect. */
+export function tripReward(S, trip, risky, bias) {
+  const r = risky ? TRIP_RISKY.mult : 1, b = TRIP_BIAS[bias];
+  return {
+    ore: Math.round(minutesOfOre(S, trip.minutes, trip.floor) * r * b.ore),
+    data: Math.max(1, Math.round(trip.data * r * b.data)),
+  };
+}
+
+/**
+ * Sends the crew out. `roll` is a random number in [0, 1): a risky trip is lost when it is below the loss chance.
+ * The outcome is decided now and stored, so closing the app or changing the clock cannot re-roll it. Mutates S.
+ * Returns false when locked, when a trip is already out, or for an unknown trip or bias.
+ */
+export function startTrip(S, pick, now, roll) {
+  const trip = tripById(pick.trip);
+  if (!expeditionsUnlocked(S) || S.expedition || !trip || !Object.prototype.hasOwnProperty.call(TRIP_BIAS, pick.bias)) return false;
+  const risky = pick.risky === true;
+  S.expedition = { trip: trip.id, risky, bias: pick.bias, startedAt: now, endsAt: now + trip.hours * 3600 * 1000, lost: risky && roll < TRIP_RISKY.loseChance };
+  return true;
+}
+
+/** Where the trip stands: { phase: 'idle' | 'away' | 'back', msLeft, trip, risky, lost }. A clock moved backwards never lengthens a trip. */
+export function tripState(S, now) {
+  const E = S.expedition, trip = E && tripById(E.trip);
+  if (!E || !trip) return { phase: 'idle', msLeft: 0 };
+  const msLeft = Math.min(E.endsAt - now, trip.hours * 3600 * 1000);
+  return { phase: msLeft > 0 ? 'away' : 'back', msLeft: Math.max(0, msLeft), trip, risky: E.risky, lost: E.lost };
+}
+
+/** Pays a returned trip once and frees the slot. Mutates S. Returns { ore, data, lost, trip }, or null when nothing is waiting. */
+export function collectTrip(S, now) {
+  const st = tripState(S, now);
+  if (st.phase !== 'back') return null;
+  const { ore, data } = st.lost ? { ore: 0, data: 0 } : tripReward(S, st.trip, st.risky, S.expedition.bias);
+  if (ore > 0) gain(S, ore, true);
+  S.data += data;
+  S.stats.trips++;
+  if (st.lost) S.stats.tripsLost++;
+  S.expedition = null;
+  return { ore, data, lost: st.lost, trip: st.trip };
 }
 
 /* ---------- shop ---------- */

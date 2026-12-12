@@ -1600,6 +1600,115 @@ describe('expedition state', () => {
   });
 });
 
+describe('expeditions', () => {
+  const HOUR = 3600 * 1000;
+  const unlockedWithFleet = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 40, laser: 30 }; return S; };
+  const pick = (over = {}) => ({ trip: 'sweep', risky: false, bias: 'balanced', ...over });
+
+  it('are locked until the first relocation', () => {
+    expect(L.expeditionsUnlocked(L.fresh(0))).toBe(false);
+    expect(L.expeditionsUnlocked(unlockedWithFleet())).toBe(true);
+  });
+
+  it('pay the floors at no output, safe and balanced', () => {
+    const S = unlockedWithFleet(); S.owned = {};
+    expect(L.tripReward(S, L.tripById('survey'), false, 'balanced')).toEqual({ ore: 100, data: 1 });
+    expect(L.tripReward(S, L.tripById('sweep'), false, 'balanced')).toEqual({ ore: 400, data: 5 });
+    expect(L.tripReward(S, L.tripById('haul'), false, 'balanced')).toEqual({ ore: 900, data: 12 });
+  });
+
+  it('pay minutes of output when output is high, scaled by risk and bias', () => {
+    const S = unlockedWithFleet(), o = L.ops(S);
+    expect(L.tripReward(S, L.tripById('sweep'), false, 'balanced').ore).toBe(Math.round(o * 60 * 26));
+    expect(L.tripReward(S, L.tripById('sweep'), true, 'balanced').ore).toBe(Math.round(o * 60 * 26 * 1.6));
+    expect(L.tripReward(S, L.tripById('sweep'), false, 'ore').ore).toBe(Math.round(o * 60 * 26 * 1.25));
+    expect(L.tripReward(S, L.tripById('sweep'), false, 'data').ore).toBe(Math.round(o * 60 * 26 * 0.5));
+  });
+
+  it('scale research data by risk and bias and never pay less than 1', () => {
+    const S = unlockedWithFleet();
+    expect(L.tripReward(S, L.tripById('haul'), true, 'balanced').data).toBe(19);
+    expect(L.tripReward(S, L.tripById('survey'), false, 'ore').data).toBe(1);
+    expect(L.tripReward(S, L.tripById('sweep'), false, 'data').data).toBe(8);
+    for (const t of ['survey', 'sweep', 'haul']) for (const b of ['ore', 'balanced', 'data']) {
+      expect(L.tripReward(S, L.tripById(t), false, b).data).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('refuse to start when locked, when a trip is already out, or for an unknown trip or bias', () => {
+    const locked = L.fresh(0);
+    expect(L.startTrip(locked, pick(), 1000, 0.9)).toBe(false);
+    expect(locked.expedition).toBeNull();
+    const S = unlockedWithFleet();
+    expect(L.startTrip(S, pick({ trip: 'warp' }), 1000, 0.9)).toBe(false);
+    expect(L.startTrip(S, pick({ bias: 'x' }), 1000, 0.9)).toBe(false);
+    expect(L.startTrip(S, pick(), 1000, 0.9)).toBe(true);
+    const first = { ...S.expedition };
+    expect(L.startTrip(S, pick({ trip: 'haul' }), 2000, 0.9)).toBe(false);
+    expect(S.expedition).toEqual(first);
+  });
+
+  it('roll the risky outcome once at start and store it', () => {
+    const lost = unlockedWithFleet(); L.startTrip(lost, pick({ risky: true }), 0, 0.29);
+    expect(lost.expedition.lost).toBe(true);
+    const kept = unlockedWithFleet(); L.startTrip(kept, pick({ risky: true }), 0, 0.3);
+    expect(kept.expedition.lost).toBe(false);
+    const safe = unlockedWithFleet(); L.startTrip(safe, pick({ risky: false }), 0, 0);
+    expect(safe.expedition.lost).toBe(false);
+    expect(safe.expedition.endsAt).toBe(4 * HOUR);
+  });
+
+  it('are away until the end time and back from then on', () => {
+    const S = unlockedWithFleet(); L.startTrip(S, pick(), 0, 0.9);
+    expect(L.tripState(L.fresh(0), 0).phase).toBe('idle');
+    expect(L.tripState(S, 1000)).toMatchObject({ phase: 'away', msLeft: 4 * HOUR - 1000 });
+    expect(L.tripState(S, 4 * HOUR - 1).phase).toBe('away');
+    expect(L.tripState(S, 4 * HOUR).phase).toBe('back');
+    expect(L.tripState(S, 99 * HOUR).phase).toBe('back');
+  });
+
+  it('never run longer than the trip when the clock moves backwards', () => {
+    const S = unlockedWithFleet(); L.startTrip(S, pick(), 10 * HOUR, 0.9);
+    const st = L.tripState(S, 9 * HOUR);
+    expect(st.phase).toBe('away');
+    expect(st.msLeft).toBeLessThanOrEqual(4 * HOUR);
+  });
+
+  it('collect nothing while away, pay once when back, and then go idle', () => {
+    const S = unlockedWithFleet(); L.startTrip(S, pick(), 0, 0.9);
+    expect(L.collectTrip(S, 1000)).toBeNull();
+    const before = S.ore, r = L.collectTrip(S, 4 * HOUR);
+    expect(r.lost).toBe(false);
+    expect(S.ore).toBe(before + r.ore);
+    expect(S.data).toBe(r.data);
+    expect(S.stats.trips).toBe(1);
+    expect(S.expedition).toBeNull();
+    expect(L.collectTrip(S, 5 * HOUR)).toBeNull();
+    expect(S.ore).toBe(before + r.ore);
+  });
+
+  it('pay nothing for a lost trip but free the slot and count it', () => {
+    const S = unlockedWithFleet(); L.startTrip(S, pick({ risky: true }), 0, 0.1);
+    const before = S.ore, r = L.collectTrip(S, 4 * HOUR);
+    expect(r).toMatchObject({ ore: 0, data: 0, lost: true });
+    expect(S.ore).toBe(before);
+    expect(S.data).toBe(0);
+    expect(S.stats.tripsLost).toBe(1);
+    expect(S.stats.trips).toBe(1);
+    expect(S.expedition).toBeNull();
+  });
+
+  it('survive a relocation and pay from the output at collect time', () => {
+    const S = unlockedWithFleet(); L.startTrip(S, pick(), 0, 0.9);
+    S.total = 5e6;
+    expect(L.relocate(S)).toBeGreaterThan(0);
+    expect(S.expedition).not.toBeNull();
+    S.owned = { drone: 100 };
+    const expected = L.tripReward(S, L.tripById('sweep'), false, 'balanced').ore;
+    expect(L.collectTrip(S, 4 * HOUR).ore).toBe(expected);
+  });
+});
+
 describe('cargo pod (rewarded ad)', () => {
   it('pays 13 minutes of output with a 300 t floor', () => {
     expect(L.podReward(state())).toBe(300);
