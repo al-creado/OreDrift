@@ -1745,7 +1745,7 @@ describe('first belt gate', () => {
     expect(L.vesselNeedsBelt(S, gen('foundry'))).toBe(false);
     expect(L.buyVessel(S, gen('foundry'), 1).ok).toBe(true);
     expect(L.own(S, 'foundry')).toBe(3);
-    expect(L.vesselNeedsBelt(S, gen('collector'))).toBe(true);
+    expect(L.vesselNeedsBelt(S, gen('collector'))).toBe(false); // owning one gated vessel opens the other
   });
 
   it('opens up for good once you relocate', () => {
@@ -1768,6 +1768,65 @@ describe('first belt gate pacing', () => {
     const open = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false });
     const gated = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false, firstRun: true, maxMinutes: 400 });
     expect(gated[1e9] === undefined || gated[1e9] > open[1e9]).toBe(true);
+  });
+});
+
+describe('expedition review fixes', () => {
+  const HOUR = 3600 * 1000;
+  const fleet = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 40, laser: 30 }; return S; };
+  const pick = { trip: 'sweep', risky: false, bias: 'balanced' };
+
+  it('settling a trip after the clock moved back shortens its end so it cannot stretch later', () => {
+    const S = fleet(); L.startTrip(S, pick, 10 * HOUR, 0.9);
+    L.settleTrip(S, 5 * HOUR);
+    expect(S.expedition.endsAt).toBe(9 * HOUR);
+    expect(L.tripState(S, 9 * HOUR).phase).toBe('back');
+    expect(L.tripState(S, 8 * HOUR).phase).toBe('away');
+  });
+
+  it('settling leaves a trip alone when the clock has not moved back, and copes with no trip', () => {
+    const S = fleet(); L.startTrip(S, pick, 0, 0.9);
+    L.settleTrip(S, 1 * HOUR);
+    expect(S.expedition.endsAt).toBe(4 * HOUR);
+    expect(() => L.settleTrip(L.fresh(0), 5)).not.toThrow();
+  });
+
+  it('relocating with a returned trip banks the reward at the output you had, and pays it into the new run', () => {
+    const S = fleet(); L.startTrip(S, pick, 0, 0.9);
+    S.total = 5e6;
+    const expected = L.tripReward(S, L.tripById('sweep'), false, 'balanced');
+    const r = L.relocateNow(S, 4 * HOUR);
+    expect(r.gain).toBeGreaterThan(0);
+    expect(r.trip).toMatchObject({ ore: expected.ore, data: expected.data, lost: false });
+    expect(S.ore).toBe(expected.ore);
+    expect(S.data).toBe(expected.data);
+    expect(S.owned).toEqual({});
+    expect(S.expedition).toBeNull();
+    expect(L.collectTrip(S, 5 * HOUR)).toBeNull();
+  });
+
+  it('relocating leaves a trip that is still out, and a refused relocation leaves everything', () => {
+    const away = fleet(); L.startTrip(away, pick, 0, 0.9); away.total = 5e6;
+    expect(L.relocateNow(away, 1 * HOUR).trip).toBeNull();
+    expect(away.expedition).not.toBeNull();
+    const refused = fleet(); L.startTrip(refused, pick, 0, 0.9); refused.total = 0;
+    expect(L.relocateNow(refused, 4 * HOUR)).toMatchObject({ gain: 0, trip: null });
+    expect(refused.expedition).not.toBeNull();
+    expect(refused.owned).toEqual({ drone: 40, laser: 30 });
+  });
+
+  it('a lost returned trip banks nothing when you relocate', () => {
+    const S = fleet(); L.startTrip(S, { ...pick, risky: true }, 0, 0.1); S.total = 5e6;
+    const r = L.relocateNow(S, 4 * HOUR);
+    expect(r.trip).toMatchObject({ ore: 0, data: 0, lost: true });
+    expect(S.ore).toBe(0);
+    expect(S.expedition).toBeNull();
+  });
+
+  it('owning one gated vessel opens the other, so the dearer one never outruns the cheaper', () => {
+    const S = L.fresh(0); S.ore = 1e15; S.total = 1e15; S.owned = { collector: 1 };
+    expect(L.vesselNeedsBelt(S, GENS.find((g) => g.id === 'foundry'))).toBe(false);
+    expect(L.buyVessel(S, GENS.find((g) => g.id === 'foundry'), 1).ok).toBe(true);
   });
 });
 

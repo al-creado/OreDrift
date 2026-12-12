@@ -146,6 +146,7 @@ function refresh() {
   const now = Date.now();
   if (retroUntil && now >= retroUntil) endRetro();
   housekeeping(now);
+  L.settleTrip(S, now); // a clock moved backwards cannot stretch a trip
   setSoundEnabled(S.sound);
   native.setHapticsEnabled(S.haptics);
   ui.update(now, new Date(now));
@@ -196,9 +197,10 @@ function onBuyUp(u) {
 }
 
 function onRelocate() {
-  const g = L.relocate(S);
+  const { gain: g, trip } = L.relocateNow(S, Date.now()); // a trip that already came back is banked at today's output
   if (!g) return;
   ui.toast('New belt surveyed: ' + beltFor(S.runs).name + '. +1 survey point and +' + L.fmtPct(g * SURVEY_BONUS, 0) + ' bonus.', 4500);
+  if (trip) ui.toast(trip.lost ? 'Your crew had come back empty-handed.' : 'Your returned expedition paid +' + L.fmt(trip.ore) + ' t and ' + trip.data + ' research data into the new run.', 4500);
   sounds.relocate();
   refresh(); save();
 }
@@ -438,6 +440,7 @@ function onHide() {
   paused = true;
   stopMusic();
   const now = Date.now();
+  L.settleTrip(S, now);
   S.last = now;
   save();
   if (S.notify) {

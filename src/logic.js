@@ -153,7 +153,7 @@ export function nextUpgrade(S) {
 }
 
 /** The last vessels and upgrades wait for the first relocation. A vessel you already own stays buyable. */
-export const vesselNeedsBelt = (S, g) => S.runs < 1 && FIRST_BELT.vessels.includes(g.id) && own(S, g.id) === 0;
+export const vesselNeedsBelt = (S, g) => S.runs < 1 && FIRST_BELT.vessels.includes(g.id) && !FIRST_BELT.vessels.some((id) => own(S, id) > 0);
 export const upgradeNeedsBelt = (S, u) => S.runs < 1 && u.cost >= FIRST_BELT.upCost && !S.ups[u.id];
 
 /** Mutates S. Returns { ok, n, cost, milestones: [k...] }, plus belt: true when it is waiting for the first relocation. */
@@ -794,17 +794,40 @@ export function tripState(S, now) {
   return { phase: msLeft > 0 ? 'away' : 'back', msLeft: Math.max(0, msLeft), trip, risky: E.risky, lost: E.lost };
 }
 
+/** Writes a clock moved backwards into the trip, so it cannot stretch later: the end time is never more than the trip's length away. Mutates S. */
+export function settleTrip(S, now) {
+  const E = S.expedition, trip = E && tripById(E.trip);
+  if (trip) E.endsAt = Math.min(E.endsAt, now + trip.hours * 3600 * 1000);
+}
+
+/** Pays a returned trip's reward once and frees the slot. Mutates S. */
+function payTrip(S, st, reward) {
+  if (reward.ore > 0) gain(S, reward.ore, true);
+  S.data += reward.data;
+  S.stats.trips++;
+  if (st.lost) S.stats.tripsLost++;
+  S.expedition = null;
+  return { ore: reward.ore, data: reward.data, lost: st.lost, trip: st.trip };
+}
+
 /** Pays a returned trip once and frees the slot. Mutates S. Returns { ore, data, lost, trip }, or null when nothing is waiting. */
 export function collectTrip(S, now) {
   const st = tripState(S, now);
   if (st.phase !== 'back') return null;
-  const { ore, data } = st.lost ? { ore: 0, data: 0 } : tripReward(S, st.trip, st.risky, S.expedition.bias);
-  if (ore > 0) gain(S, ore, true);
-  S.data += data;
-  S.stats.trips++;
-  if (st.lost) S.stats.tripsLost++;
-  S.expedition = null;
-  return { ore, data, lost: st.lost, trip: st.trip };
+  return payTrip(S, st, st.lost ? { ore: 0, data: 0 } : tripReward(S, st.trip, st.risky, S.expedition.bias));
+}
+
+/**
+ * Relocates. A trip that has already returned is banked first, at the output you had before relocating, and paid into
+ * the new run, so leaving never shrinks a reward you could see. A trip still out is left alone. Mutates S.
+ * Returns { gain, trip }: the bonus steps (0 = refused, nothing changed) and the banked trip result or null.
+ */
+export function relocateNow(S, now) {
+  const st = tripState(S, now);
+  const reward = st.phase === 'back' && !st.lost ? tripReward(S, st.trip, st.risky, S.expedition.bias) : { ore: 0, data: 0 };
+  const g = relocate(S);
+  if (g < 1 || st.phase !== 'back') return { gain: g, trip: null };
+  return { gain: g, trip: payTrip(S, st, reward) };
 }
 
 /* ---------- shop ---------- */

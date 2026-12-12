@@ -258,7 +258,7 @@ Costs are constants in `src/data.js` (`SKINS`).
 
 ### 3.16 Expeditions and the first relocation
 
-- **First relocation gate:** until `runs >= 1`, the Orbital Foundry, the Stellar Collector and every upgrade costing 600,000 or more cannot be bought (`FIRST_BELT` in `data.js`, `vesselNeedsBelt` and `upgradeNeedsBelt` in `logic.js`). Their cards say "Needs a new belt. Relocate once to unlock." A vessel the player already owns stays buyable. The wall bites around the time the first survey point is affordable, so it never delays the first relocation (a pacing test checks this).
+- **First relocation gate:** until `runs >= 1`, the Orbital Foundry, the Stellar Collector and every upgrade costing 600,000 or more cannot be bought (`FIRST_BELT` in `data.js`, `vesselNeedsBelt` and `upgradeNeedsBelt` in `logic.js`). Their cards say "Needs a new belt. Relocate once to unlock." A vessel the player already owns stays buyable, and owning either gated vessel opens the other. The wall bites around the time the first survey point is affordable, so it never delays the first relocation (a pacing test checks this).
 - **Expeditions** unlock with the first relocation (`expeditionsUnlocked`). One trip at a time.
 
 | Trip | Length | Ore (minutes of output, at least) | Research data |
@@ -269,7 +269,7 @@ Costs are constants in `src/data.js` (`SKINS`).
 
 - **Risky:** the reward is x1.6, with a 30% chance the crew returns empty-handed (nothing is lost, the slot frees). The roll is made when the trip starts and stored, so closing the app or changing the clock cannot re-roll it.
 - **Bring back:** More ore = ore x1.25 and data x0.5; Balanced = x1 and x1; More data = ore x0.5 and data x1.5. Data is rounded and never below 1.
-- **Collecting:** ore is worked out when the trip is collected, from the output at that moment (a relocation while a trip is out keeps it). Remaining time never exceeds the trip's length, so a clock moved backwards cannot park a trip. Research data is saved (`S.data`) and shown on the card and in the logbook but cannot be spent yet.
+- **Collecting:** ore is worked out when the trip is collected, from the output at that moment (a relocation while a trip is out keeps it). A trip that has already returned when you relocate is banked first, at the output you had before relocating, and paid into the new run (`relocateNow`), so leaving never shrinks a reward you could see. Remaining time never exceeds the trip's length, so a clock moved backwards cannot park a trip: the end time is rewritten each tick and when the app goes to the background (`settleTrip`). Research data is saved (`S.data`) and shown on the card and in the logbook but cannot be spent yet.
 - **Balance:** a slot that is never idle earns about 10 to 12% of vessel output as ore (at most about 15% when ore-heavy), and a risky trip is worth about 12% more than a safe one on average. Tests pin both. Data is a whole number, so a risky 1-data Survey run averages about 1.4x a safe one; this is known and pinned in the tests.
 - **Where:** the Expeditions card on the Fleet tab (Plan trip, Away with the time left, Collect). The trip panel is an overlay like the journal; Android Back closes it. An optional "Your expedition is back." reminder is scheduled when the app goes to the background while a trip is out.
 
