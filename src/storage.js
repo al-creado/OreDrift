@@ -4,7 +4,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
-import { GENS, UPS, ACHS, MISSION_TYPES, GRANTED_KEEP, JOURNAL, SKINS } from './data.js';
+import { GENS, UPS, ACHS, MISSION_TYPES, GRANTED_KEEP, JOURNAL, SKINS, TRIPS, TRIP_BIAS } from './data.js';
 import { fresh, WEEKLY_TYPES, owns_skin } from './logic.js';
 
 export const SAVE_KEY = 'oredrift.v1';
@@ -66,9 +66,16 @@ export function parseSave(raw, now = Date.now()) {
   S.stats = {
     comets: int(st.comets, 0), missions: int(st.missions, 0), best: int(st.best, 0),
     ships: int(st.ships, 0), drops: int(st.drops, 0), chests: int(st.chests, 0), capped: int(st.capped, 0),
-    night: int(st.night, 0), bare: int(st.bare, 0), bestRun: int(st.bestRun, 0), overdrive: int(st.overdrive, 0), ducks: int(st.ducks, 0), retro: int(st.retro, 0),
+    night: int(st.night, 0), bare: int(st.bare, 0), bestRun: int(st.bestRun, 0), overdrive: int(st.overdrive, 0), ducks: int(st.ducks, 0), retro: int(st.retro, 0), trips: int(st.trips, 0), tripsLost: int(st.tripsLost, 0),
     played: Math.max(0, num(st.played, 0)), peak: Math.max(0, num(st.peak, 0)),
   };
+  S.data = Math.max(0, int(d.data, 0));
+  const ex = isObj(d.expedition) ? d.expedition : null;
+  const exTrip = ex && TRIPS.find((t) => t.id === ex.trip);
+  if (exTrip && Object.prototype.hasOwnProperty.call(TRIP_BIAS, ex.bias) && Number.isFinite(ex.startedAt) && Number.isFinite(ex.endsAt)) {
+    // never further away than the trip is long, so a bad clock cannot park a trip for days
+    S.expedition = { trip: exTrip.id, risky: ex.risky === true, bias: ex.bias, startedAt: ex.startedAt, endsAt: Math.min(ex.endsAt, now + exTrip.hours * 3600 * 1000), lost: ex.lost === true };
+  }
   const look = isObj(d.look) ? d.look : {};
   for (const slot of Object.keys(S.look)) {
     const k = SKINS.find((x) => x.id === look[slot]);

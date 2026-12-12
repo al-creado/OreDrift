@@ -342,3 +342,17 @@ export const JOURNAL = [
     ],
   },
 ];
+
+/* ---------- expeditions ---------- */
+/** Trips: `minutes` is minutes of output paid as ore, `floor` the least ore a trip pays, `data` research data. */
+export const TRIPS = [
+  { id: 'survey', name: 'Survey run', hours: 1, minutes: 6, data: 1, floor: 100 },
+  { id: 'sweep', name: 'Deep sweep', hours: 4, minutes: 26, data: 5, floor: 400 },
+  { id: 'haul', name: 'Long haul', hours: 8, minutes: 56, data: 12, floor: 900 },
+];
+/** A risky trip pays `mult` times the reward, but comes back empty with probability `loseChance`. */
+export const TRIP_RISKY = { mult: 1.6, loseChance: 0.3 };
+/** What the crew brings back: multipliers on the trip's ore and research data. */
+export const TRIP_BIAS = { ore: { ore: 1.25, data: 0.5 }, balanced: { ore: 1, data: 1 }, data: { ore: 0.5, data: 1.5 } };
+/** Until the first relocation these vessels and upgrades (cost at least upCost) cannot be bought. */
+export const FIRST_BELT = { vessels: ['foundry', 'collector'], upCost: 600000 };

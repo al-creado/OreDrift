@@ -25,7 +25,7 @@ describe('parseSave', () => {
     expect(S.ups).toEqual({ bits: true });
     expect(S.ach).toEqual({ t1: true });
     expect(S.gifts).toEqual({ t1: 250 });
-    expect(S.stats).toEqual({ comets: 3, missions: 4, best: 5, ships: 2, drops: 6, chests: 1, capped: 1, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0 });
+    expect(S.stats).toEqual({ comets: 3, missions: 4, best: 5, ships: 2, drops: 6, chests: 1, capped: 1, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
     expect(S.daily.missions).toHaveLength(3);
     expect(S.daily.chest).toBe(true);
     expect(parse(serializeState(S, NOW))).toEqual({ ...S, last: NOW });
@@ -160,7 +160,7 @@ describe('parseSave', () => {
     expect(S.owned).toEqual({});
     expect(S.ups).toEqual({});
     expect(S.ach).toEqual({});
-    expect(S.stats).toEqual({ comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0 });
+    expect(S.stats).toEqual({ comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
     expect(S.daily).toBeNull();
   });
 
@@ -200,7 +200,7 @@ describe('parseSave', () => {
 
   it('an older save without the newer stats gets zeros, and ships never exceed flyers caught', () => {
     const old = parse({ ...goodSave(), stats: { comets: 7, missions: 2, best: 3 } });
-    expect(old.stats).toEqual({ comets: 7, missions: 2, best: 3, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0 });
+    expect(old.stats).toEqual({ comets: 7, missions: 2, best: 3, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
     expect(parse({ ...goodSave(), stats: { comets: 3, ships: 50 } }).stats.ships).toBe(3);
     expect(parse({ ...goodSave(), stats: { comets: 3, ships: -4, drops: 'x', chests: NaN } }).stats).toMatchObject({ ships: 0, drops: 0, chests: 0 });
   });
@@ -240,5 +240,46 @@ describe('parseSave', () => {
     expect(S.ore).toBe(77);
     expect(S.owned).toEqual({ drone: 4 });
     expect(S.daily).toBeNull();
+  });
+});
+
+describe('expedition save fields', () => {
+  const trip = { trip: 'sweep', risky: true, bias: 'ore', startedAt: NOW - 1000, endsAt: NOW + 3_600_000, lost: true };
+
+  it('a save with no expedition fields loads idle with 0 data', () => {
+    const S = parse(goodSave());
+    expect(S.expedition).toBeNull();
+    expect(S.data).toBe(0);
+    expect(S.stats.trips).toBe(0);
+    expect(S.stats.tripsLost).toBe(0);
+  });
+
+  it('an expedition survives a save round trip, including the stored lost outcome', () => {
+    const S = fresh(NOW);
+    S.expedition = { ...trip }; S.data = 14; S.stats.trips = 3; S.stats.tripsLost = 1;
+    const back = parse(serializeState(S, NOW));
+    expect(back.expedition).toEqual(trip);
+    expect(back.data).toBe(14);
+    expect(back.stats.trips).toBe(3);
+    expect(back.stats.tripsLost).toBe(1);
+  });
+
+  it('a corrupt expedition loads as idle', () => {
+    const bad = [
+      { ...trip, trip: 'warp' }, { ...trip, endsAt: NaN }, { ...trip, endsAt: 'soon' },
+      { ...trip, startedAt: null }, { ...trip, bias: 'x' }, 5, 'trip', [], null,
+    ];
+    for (const e of bad) expect(parse({ ...goodSave(), expedition: e }).expedition).toBeNull();
+  });
+
+  it('an end time further away than the trip is long is clamped to its length', () => {
+    const S = parse({ ...goodSave(), expedition: { ...trip, trip: 'survey', endsAt: NOW + 99 * 3_600_000 } });
+    expect(S.expedition.endsAt).toBe(NOW + 3_600_000);
+  });
+
+  it('negative or fractional data is cleaned to a non-negative integer', () => {
+    expect(parse({ ...goodSave(), data: -5 }).data).toBe(0);
+    expect(parse({ ...goodSave(), data: 7.9 }).data).toBe(7);
+    expect(parse({ ...goodSave(), data: 'x' }).data).toBe(0);
   });
 });

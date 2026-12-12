@@ -1590,6 +1590,16 @@ describe('number formatting', () => {
   });
 });
 
+describe('expedition state', () => {
+  it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
+    const S = L.fresh(0);
+    expect(S.expedition).toBeNull();
+    expect(S.data).toBe(0);
+    expect(S.stats.trips).toBe(0);
+    expect(S.stats.tripsLost).toBe(0);
+  });
+});
+
 describe('cargo pod (rewarded ad)', () => {
   it('pays 13 minutes of output with a 300 t floor', () => {
     expect(L.podReward(state())).toBe(300);
@@ -1832,7 +1842,7 @@ describe('save-shape defaults', () => {
 
   it('fresh state has the documented fields', () => {
     const S = L.fresh(42);
-    expect(Object.keys(S).sort()).toEqual(['ach', 'allTime', 'daily', 'frenzyUntil', 'gifts', 'haptics', 'last', 'lastSupply', 'owned',
+    expect(Object.keys(S).sort()).toEqual(['ach', 'allTime', 'data', 'expedition', 'daily', 'frenzyUntil', 'gifts', 'haptics', 'last', 'lastSupply', 'owned',
       'granted', 'iap', 'journalSeen', 'music', 'notify', 'podReadyAt', 'points', 'power', 'ore', 'runs', 'skins', 'look', 'spent', 'tutorial', 'sound', 'stats', 'streak', 'taps', 'total', 'ups', 'weekly'].sort());
     expect(S.last).toBe(42);
     expect(S.sound).toBe(true);
