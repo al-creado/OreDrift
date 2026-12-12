@@ -256,6 +256,22 @@ Costs are constants in `src/data.js` (`SKINS`).
 - **Rubber duck:** 3% of flyers. It pays 30 to 60 minutes of output (at least 2,000 t) and a 20 second x7 boost, quacks, and counts as a flyer caught. A hidden "Rubber ducks" line appears in the logbook after the first.
 - **8-bit mode:** swipe up, up, down, down, left, right, left, right on the asteroid, then tap twice (keyboard: arrow keys, then B and A; at most 3 seconds between steps). For 60 seconds the canvas is drawn at low resolution and scaled up with hard pixels, the UI gets a pixel font, square corners and scanlines, and sound effects become square waves. It is never saved, but switching it on earns the secret "Old School" commendation. Chapter 9 of the Captain's journal has a cryptic clue to the code.
 
+### 3.16 Expeditions and the first relocation
+
+- **First relocation gate:** until `runs >= 1`, the Orbital Foundry, the Stellar Collector and every upgrade costing 600,000 or more cannot be bought (`FIRST_BELT` in `data.js`, `vesselNeedsBelt` and `upgradeNeedsBelt` in `logic.js`). Their cards say "Needs a new belt. Relocate once to unlock." A vessel the player already owns stays buyable. The wall bites around the time the first survey point is affordable, so it never delays the first relocation (a pacing test checks this).
+- **Expeditions** unlock with the first relocation (`expeditionsUnlocked`). One trip at a time.
+
+| Trip | Length | Ore (minutes of output, at least) | Research data |
+|---|---|---|---|
+| Survey run | 1 h | 6 (100 t) | 1 |
+| Deep sweep | 4 h | 26 (400 t) | 5 |
+| Long haul | 8 h | 56 (900 t) | 12 |
+
+- **Risky:** the reward is x1.6, with a 30% chance the crew returns empty-handed (nothing is lost, the slot frees). The roll is made when the trip starts and stored, so closing the app or changing the clock cannot re-roll it.
+- **Bring back:** More ore = ore x1.25 and data x0.5; Balanced = x1 and x1; More data = ore x0.5 and data x1.5. Data is rounded and never below 1.
+- **Collecting:** ore is worked out when the trip is collected, from the output at that moment (a relocation while a trip is out keeps it). Remaining time never exceeds the trip's length, so a clock moved backwards cannot park a trip. Research data is saved (`S.data`) and shown on the card and in the logbook but cannot be spent yet.
+- **Balance:** a slot that is never idle earns about 10 to 12% of vessel output as ore (at most about 15% when ore-heavy), and a risky trip is worth about 12% more than a safe one on average. Tests pin both. Data is a whole number, so a risky 1-data Survey run averages about 1.4x a safe one; this is known and pinned in the tests.
+- **Where:** the Expeditions card on the Fleet tab (Plan trip, Away with the time left, Collect). The trip panel is an overlay like the journal; Android Back closes it. An optional "Your expedition is back." reminder is scheduled when the app goes to the background while a trip is out.
 
 ---
 
@@ -267,7 +283,7 @@ Costs are constants in `src/data.js` (`SKINS`).
 - **Stage:** canvas, about one third of the screen height. A rotating asteroid with glowing ore veins, craters, twinkling stars, small ships that orbit it (one per owned vessel, max 14, with brief mining beams), tap particles and floating `+value` text, and the flyers. Skins recolour the asteroid, the ships and the sky.
 - **Toast:** an overlay at the top of the stage. Messages queue (max 4) and show one at a time for about 3.2 seconds (tap to dismiss). Commendations use their own banner.
 - **Tabs (bottom nav, icons only, with accessible names):** Fleet (rocket), Upgrades (chevrons), Goals (trophy), Belt (ringed planet), Captain's log (logbook), and Shop (bag, hidden while `SHOP_ENABLED` is false). A small orange dot marks a tab with something ready.
-  - Fleet: buy mode switch (x1, x10, Max) and one card per vessel.
+  - Fleet: buy mode switch (x1, x10, Max), the cargo pod card, the Expeditions card (after the first relocation), and one card per vessel.
   - Upgrades: one card per visible upgrade, plus "N installed, M left".
   - Goals: next event, supply drop, daily missions (with the daily cache as their bonus row at the bottom of the same card), weekly missions, commendations (with Claim buttons for their ore gifts).
   - Belt: a switcher with three views. **Relocate** (survey points, the bonus you gain, what you lose, the Relocate button with a confirm tap), **Cosmetics** (skins, 3.14) and **Settings** (sound, music, vibration, how to play, reminders on Android, ad privacy choices when required, wipe save with a confirm tap, Privacy policy, version).
@@ -301,8 +317,8 @@ Fonts: **Big Shoulders Display** (headings, uppercase, letter-spaced), **IBM Ple
 ## 5. Save data
 
 - Key `oredrift.v1`, one JSON object. Save every 5 seconds, when the app goes to the background, and after every purchase or claim.
-- Fields: `ore, total, allTime, taps, points, power, runs, owned{id:count}, ups{id:true}, last (ms), sound, music, haptics, notify, ach{id:true}, gifts{achId:ore}, stats{comets, missions, best, ships, drops, chests, capped, night, bare, bestRun, overdrive, played, peak, ducks}, streak, lastSupply ("YYYY-MM-DD"), daily{day, missions[{type,target,progress,claimed}], chest, swaps}, weekly{week, missions[...], swaps}, frenzyUntil (ms), podReadyAt (ms), iap{removeAds, starter, boost}, granted[order ids], journalSeen, tutorial, spent, skins{id:true}, look{rock, fleet, sky}`.
-- On load, validate everything: numbers must be finite and non-negative, unknown ids dropped, `daily.missions` and `weekly.missions` must have exactly 3 valid entries, `spent` can never exceed `points`, only owned skins of the right slot can be worn, `gifts` only for earned commendations, `lastSupply` must match `\d{4}-\d{2}-\d{2}`. A corrupt save must never crash the game; fall back to defaults for the bad field.
+- Fields: `ore, total, allTime, taps, points, power, runs, owned{id:count}, ups{id:true}, last (ms), sound, music, haptics, notify, ach{id:true}, gifts{achId:ore}, stats{comets, missions, best, ships, drops, chests, capped, night, bare, bestRun, overdrive, played, peak, ducks, retro, trips, tripsLost}, expedition (null, or {trip, risky, bias, startedAt, endsAt, lost}), data (research data), streak, lastSupply ("YYYY-MM-DD"), daily{day, missions[{type,target,progress,claimed}], chest, swaps}, weekly{week, missions[...], swaps}, frenzyUntil (ms), podReadyAt (ms), iap{removeAds, starter, boost}, granted[order ids], journalSeen, tutorial, spent, skins{id:true}, look{rock, fleet, sky}`.
+- On load, validate everything: numbers must be finite and non-negative, unknown ids dropped, `daily.missions` and `weekly.missions` must have exactly 3 valid entries, `spent` can never exceed `points`, only owned skins of the right slot can be worn, `gifts` only for earned commendations, an `expedition` with an unknown trip or bias or non-finite times loads as idle and its end time is clamped to the trip's length, `data` is a non-negative whole number, `lastSupply` must match `\d{4}-\d{2}-\d{2}`. A corrupt save must never crash the game; fall back to defaults for the bad field.
 - Days use the device's local date. If the saved `daily.day` is not today, generate new missions; if `weekly.week` is not this week's Monday, generate new weekly missions.
 - An older save that lacks newer fields loads with their defaults. A save that already has progress counts as having seen the tutorial.
 

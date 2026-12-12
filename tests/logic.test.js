@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GENS, UPS, ACHS, PRODUCTS, ACH_GROUPS, RANKS, JOURNAL, SKINS, STREAK_TIERS } from '../src/data.js';
+import { GENS, UPS, ACHS, PRODUCTS, ACH_GROUPS, RANKS, JOURNAL, SKINS, STREAK_TIERS, TRIPS, TRIP_RISKY } from '../src/data.js';
 import * as L from '../src/logic.js';
 import { simulate } from './sim.js';
 
@@ -1768,6 +1768,41 @@ describe('first belt gate pacing', () => {
     const open = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false });
     const gated = simulate({ milestones: [1e9], tapsPerSec: 3, waitForBest: false, firstRun: true, maxMinutes: 400 });
     expect(gated[1e9] === undefined || gated[1e9] > open[1e9]).toBe(true);
+  });
+});
+
+describe('expedition balance', () => {
+  const rich = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 60, laser: 50, tug: 40, barge: 30, refinery: 20, foundry: 15, collector: 10 }; return S; };
+
+  it('a never-idle slot earns about 10-12% of vessel output in ore, and at most 15% when ore-heavy', () => {
+    const S = rich(), o = L.ops(S);
+    for (const t of TRIPS) {
+      const share = (bias) => L.tripReward(S, t, false, bias).ore / (o * 3600 * t.hours);
+      expect(share('balanced')).toBeGreaterThan(0.09);
+      expect(share('balanced')).toBeLessThan(0.12);
+      expect(share('ore')).toBeLessThanOrEqual(0.15);
+    }
+  });
+
+  it('a risky trip is worth about 12% more than a safe one on average in ore, and in data on the longer trips', () => {
+    const S = rich(), keep = 1 - TRIP_RISKY.loseChance, ev = (r, s, k) => keep * r[k] / s[k];
+    for (const t of TRIPS) {
+      const safe = L.tripReward(S, t, false, 'balanced'), risky = L.tripReward(S, t, true, 'balanced');
+      expect(ev(risky, safe, 'ore')).toBeGreaterThan(1.11);
+      expect(ev(risky, safe, 'ore')).toBeLessThan(1.13);
+      if (t.data >= 5) { expect(ev(risky, safe, 'data')).toBeGreaterThan(1.1); expect(ev(risky, safe, 'data')).toBeLessThan(1.13); }
+    }
+    // Data is a whole number, so a risky 1-data Survey run pays 2 (not 1.6): about 1.4x on average. Known and accepted
+    // while data cannot be spent; this pin notices if the numbers change.
+    const sv = TRIPS[0];
+    expect(ev(L.tripReward(S, sv, true, 'balanced'), L.tripReward(S, sv, false, 'balanced'), 'data')).toBeCloseTo(1.4, 5);
+  });
+
+  it('over a day, vessels stay the main income however the slot is used', () => {
+    const S = rich(), o = L.ops(S), day = 24 * 3600;
+    let ore = 0;
+    for (const t of TRIPS.slice(2)) ore += Math.floor(24 / t.hours) * L.tripReward(S, t, false, 'ore').ore; // best case: back-to-back long hauls, ore-heavy
+    expect(ore / (o * day)).toBeLessThan(0.15);
   });
 });
 
