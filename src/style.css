@@ -296,3 +296,14 @@ html.retro::after { content: ''; position: fixed; inset: 0; z-index: 400; pointe
 @keyframes bootFloat { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
 
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .fill { transition: none; } .boot, .boot::before, .boot-mark { animation: none; transition: none; } }
+
+/* ---------- expeditions ---------- */
+.xpseg { display: flex; width: 100%; margin-top: 8px; }
+.xpseg button { flex: 1; padding: 0 8px; }
+#xp-panel .grp { margin-top: 18px; }
+#xp-panel .note { margin-top: 8px; }
+#xp-trips { padding-bottom: 0; }
+.xp-trip.picked { border-color: var(--ore); }
+.xp-send { margin-top: 18px; }
+.xp-send .btn { width: 100%; }
+.xp-send .btn:disabled { opacity: .6; }

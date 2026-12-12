@@ -1,5 +1,5 @@
 /* DOM building and updating: HUD, tabs, cards, goals, toasts. Reads state, never changes rules. */
-import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS } from './data.js';
+import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS, TRIPS, TRIP_RISKY } from './data.js';
 import * as L from './logic.js';
 import { beltFor, skinRockColors } from './belts.js';
 import { icon } from './icons.js';
@@ -12,7 +12,7 @@ const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
  * h: { getState(), onBuy(gen, mode), onBuyUp(up), onClaimMission(i), onSwapMission(i), onClaimWeekly(i), onSwapWeekly(i), rewardsOpen(), onClaimChest(), onClaimSupply(),
  *      onRelocate(), onWipe(), onToggleSound(), onToggleMusic(), onToggleNotify?(), version?,
  *      podInfo(now) -> null | { reward, waitMs, free }, onWatchPod(), onOpenAdPrivacy?(),
- *      priceOf(id), onBuyProduct(product), onRestore(), isBusy(), onOpenJournal() }
+ *      priceOf(id), onBuyProduct(product), onRestore(), isBusy(), onOpenJournal(), onStartTrip({ trip, risky, bias }), onCollectTrip() }
  */
 export function createUI(h) {
   let buyMode = 1;
@@ -191,7 +191,79 @@ export function createUI(h) {
     h.onTutorialDone();
     return true;
   }
-  const closeOverlay = () => closeTutorial() || closePolicy() || closeWelcome() || closeJournal();
+  const closeOverlay = () => closeTutorial() || closePolicy() || closeWelcome() || closeXp() || closeJournal();
+
+  /* ---------- expeditions: a card on the Fleet tab and a panel to plan a trip ---------- */
+  const xpPick = { trip: 'sweep', risky: false, bias: 'balanced' };
+  const xpTripEls = {};
+  function buildXp() {
+    const host = $('xp-trips'); host.textContent = '';
+    TRIPS.forEach((t) => {
+      const el = document.createElement('article'); el.className = 'card up xp-trip';
+      el.innerHTML = '<div class="info"><h3 class="name"></h3><p class="desc"></p></div><button class="buy" type="button"><span class="bn">Pick</span></button>';
+      el.querySelector('.name').textContent = t.name;
+      const c = { root: el, desc: el.querySelector('.desc'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn') };
+      c.btn.addEventListener('click', () => { xpPick.trip = t.id; updateXpPanel(S()); });
+      host.appendChild(el); xpTripEls[t.id] = c;
+    });
+    $('xp-risk').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.risky = b.dataset.v === 'risky'; updateXpPanel(S()); }));
+    $('xp-bias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.bias = b.dataset.v; updateXpPanel(S()); }));
+    $('xp-go').addEventListener('click', () => { if (h.onStartTrip({ ...xpPick })) closeXp(); });
+    $('xp-close').addEventListener('click', closeXp);
+    $('xp-btn').addEventListener('click', () => {
+      const st = L.tripState(S(), Date.now());
+      if (st.phase === 'back') h.onCollectTrip(); else if (st.phase === 'idle') openXp();
+    });
+  }
+  function openXp() {
+    if (!L.expeditionsUnlocked(S())) return;
+    updateXpPanel(S());
+    $('xp-panel').hidden = false; $('xp-panel').querySelector('.jbody').scrollTop = 0;
+    $('xp-close').focus();
+  }
+  /** Returns true if the panel was open (so the back button knows it handled the press). */
+  function closeXp() {
+    if ($('xp-panel').hidden) return false;
+    $('xp-panel').hidden = true;
+    return true;
+  }
+  function updateXpPanel(s) {
+    const away = !!s.expedition;
+    TRIPS.forEach((t) => {
+      const c = xpTripEls[t.id], r = L.tripReward(s, t, xpPick.risky, xpPick.bias), on = xpPick.trip === t.id;
+      setText(c.desc, t.hours + ' h · about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data');
+      c.root.classList.toggle('picked', on); c.btn.classList.toggle('can', on); setText(c.bn, on ? 'Picked' : 'Pick');
+    });
+    $('xp-risk').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'risky') === xpPick.risky)));
+    $('xp-bias').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === xpPick.bias)));
+    const trip = L.tripById(xpPick.trip), r = L.tripReward(s, trip, xpPick.risky, xpPick.bias), pctLoss = Math.round(TRIP_RISKY.loseChance * 100);
+    setText($('xp-data'), String(s.data));
+    setText($('xp-risknote'), xpPick.risky
+      ? 'Risky: ' + pctLoss + '% chance the crew returns empty-handed. Nothing you own is ever lost.'
+      : 'Safe: the crew always comes back with the full reward.');
+    setText($('xp-eta'), trip.hours + ' h');
+    setText($('xp-sum'), (xpPick.risky ? 'Risky ' : 'Safe ') + trip.name.toLowerCase() + ': about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data' + (xpPick.risky ? ', or nothing (' + pctLoss + '%).' : '.'));
+    const go = $('xp-go'); go.disabled = away; setText(go, away ? 'A trip is already out' : 'Send expedition');
+  }
+  function updateXp(s, now) {
+    const sect = $('xp-sect'), open = L.expeditionsUnlocked(s);
+    sect.hidden = !open;
+    if (!open) return;
+    const st = L.tripState(s, now), c = { btn: $('xp-btn'), bn: $('xp-bn'), bc: $('xp-bc') };
+    if (st.phase === 'idle') {
+      setText($('xp-note'), 'No crew out. Send a trip for ore and research data.');
+      setBtn(c, true, 'Plan trip', '');
+    } else if (st.phase === 'away') {
+      setText($('xp-note'), st.trip.name + (st.risky ? ', risky' : '') + '. Crew away.');
+      setBtn(c, false, 'Away', '');
+    } else {
+      const r = st.lost ? null : L.tripReward(s, st.trip, st.risky, s.expedition.bias);
+      setText($('xp-note'), st.trip.name + ' is back!');
+      setBtn(c, true, 'Collect', r ? '+' + L.fmt(r.ore) : '');
+    }
+    setText($('xp-meta'), st.phase === 'away' ? 'Back in ' + L.fmtDur(Math.ceil(st.msLeft / 1000)) + '\nResearch data ' + s.data : 'Research data ' + s.data);
+    if (!$('xp-panel').hidden) updateXpPanel(s);
+  }
 
   /* ---------- fleet ---------- */
   const cards = {};
@@ -220,8 +292,10 @@ export function createUI(h) {
         setText(c.meta, n > 0
           ? L.fmt(each) + ' t/s each, ' + L.fmt(n * each) + ' t/s total\n' + (next ? 'Output doubles at ' + next + ' owned' : 'All output boosts earned')
           : L.fmt(g.rate * pm) + ' t/s each\nOutput doubles at ' + MILESTONES[0] + ' owned');
-        const q = L.buyQty(s, g, buyMode), cost = L.bulkCost(s, g, q), can = s.ore >= cost;
-        setText(c.bn, 'Buy ×' + q); setText(c.bc, L.fmt(cost));
+        const q = L.buyQty(s, g, buyMode), cost = L.bulkCost(s, g, q), belt = L.vesselNeedsBelt(s, g), can = !belt && s.ore >= cost;
+        c.root.classList.toggle('locked', belt);
+        if (belt) { setText(c.desc, 'Needs a new belt. Relocate once to unlock.'); setText(c.bn, 'Locked'); setText(c.bc, ''); }
+        else { setText(c.bn, 'Buy ×' + q); setText(c.bc, L.fmt(cost)); }
         c.btn.disabled = !can; c.btn.classList.toggle('can', can);
       } else if (!lockShown) {
         lockShown = true;
@@ -237,7 +311,7 @@ export function createUI(h) {
   const UPS_SHOWN = 6; // the cheapest few; the rest wait their turn so the list stays easy to scan
   function updateUps(s) {
     const ready = L.visibleUps(s), vis = ready.slice(0, UPS_SHOWN), waiting = ready.length - vis.length, installed = L.upCount(s), nx = L.nextUpgrade(s);
-    const key = vis.map((u) => u.id).join(',') + '|' + installed + '|' + waiting + '|' + (nx ? nx.up.id : '');
+    const key = vis.map((u) => u.id).join(',') + '|' + installed + '|' + waiting + '|' + (nx ? nx.up.id : '') + '|' + s.runs;
     const host = $('ups');
     if (key !== upKey) {
       upKey = key; upEls = {}; host.textContent = '';
@@ -254,6 +328,8 @@ export function createUI(h) {
         const hd = document.createElement('h3'); hd.className = 'name'; hd.textContent = u.name;
         const p = document.createElement('p'); p.className = 'desc'; p.textContent = u.desc;
         info.append(hd, p);
+        const belt = L.upgradeNeedsBelt(s, u);
+        if (belt) { const m = document.createElement('p'); m.className = 'meta'; m.textContent = 'Needs a new belt. Relocate once to unlock.'; info.appendChild(m); }
         const b = document.createElement('button'); b.type = 'button'; b.className = 'buy';
         b.innerHTML = '<span class="bn">Install</span><span class="bc"></span>';
         b.querySelector('.bc').textContent = L.fmt(u.cost);
@@ -278,7 +354,7 @@ export function createUI(h) {
     }
     vis.forEach((u) => {
       const b = upEls[u.id]; if (!b) return;
-      const can = s.ore >= u.cost; b.disabled = !can; b.classList.toggle('can', can);
+      const can = s.ore >= u.cost && !L.upgradeNeedsBelt(s, u); b.disabled = !can; b.classList.toggle('can', can);
     });
   }
   const resetUpgradeList = () => { upKey = ''; };
@@ -342,6 +418,9 @@ export function createUI(h) {
     setText($('st-taps'), s.taps.toLocaleString('en-US'));
     setText($('st-fleet'), String(L.fleetCount(s)));
     setText($('st-runs'), String(s.runs));
+    const xp = L.expeditionsUnlocked(s); // stays out of the list until expeditions open
+    $('st-trips-k').hidden = $('st-trips').hidden = $('st-data-k').hidden = $('st-data').hidden = !xp;
+    setText($('st-trips'), String(s.stats.trips)); setText($('st-data'), String(s.data));
     $('st-duck-k').hidden = $('st-duck').hidden = !(s.stats.ducks > 0); // stays secret until the first duck
     setText($('st-duck'), String(s.stats.ducks || 0));
     setText($('st-comets'), String(s.stats.comets)); setText($('st-missions'), String(s.stats.missions));
@@ -705,7 +784,7 @@ export function createUI(h) {
     const fz = $('frenzy');
     if (L.frenzyOn(s, now)) { fz.hidden = false; setText(fz, '×' + FRENZY_MULT + ' for ' + Math.ceil(L.frenzyLeft(s, now)) + 's'); } else fz.hidden = true;
     updateOre(s);
-    updateFleet(s); updatePod(s, date); updateUps(s);
+    updateFleet(s); updatePod(s, date); updateXp(s, now); updateUps(s);
     if (activeTab === 'goals') updateGoals(s, date);
     if (activeTab === 'shop') updateShop(s);
     updateBelt(s); updateCaptain(s);
@@ -763,6 +842,7 @@ export function createUI(h) {
       if (activeTab !== 'goals') selectTab('goals');
       h.onRefresh();
     });
+    buildXp();
     $('journal-open').addEventListener('click', openJournal);
     $('privacy').addEventListener('click', openPolicy);
     $('policy-close').addEventListener('click', closePolicy);
@@ -775,7 +855,7 @@ export function createUI(h) {
       setBeltView(b.dataset.v); $('tab-belt').scrollTop = 0; // each view starts at the top
     }));
     $('journal-close').addEventListener('click', closeJournal);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeJournal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeXp(); closeJournal(); } });
     if (h.version) setText($('version'), h.version);
     $('pod-btn').addEventListener('click', () => h.onWatchPod());
     $('offer-go').addEventListener('click', () => { if (offerGo) offerGo(); });
