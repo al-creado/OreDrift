@@ -101,8 +101,12 @@ export function growRival(S, sec) {
   if (!rivalActive(S) || !(sec > 0)) return;
   S.rival.share = Math.min(RIVAL.max, S.rival.share + sec * RIVAL.growth);
 }
-/** Ore for hiring security: 15 minutes of output, at least 300 t. */
-export const securityCost = (S) => minutesOfOre(S, RIVAL.securityMinutes, RIVAL.securityFloor);
+/** Ore for hiring security: 15 minutes of output (at least 300 t) for a full 5-point cut, in proportion when SIPHON holds less, so a small claim is cheap to remove. */
+export function securityCost(S) {
+  const full = minutesOfOre(S, RIVAL.securityMinutes, RIVAL.securityFloor);
+  const part = S.rival.share > 0 ? Math.min(1, S.rival.share / RIVAL.securityCut) : 1;
+  return Math.max(1, Math.ceil(full * part));
+}
 /** Pays to push SIPHON back 5 points. Mutates S. Returns { ok, cost, cut }; refused (nothing spent) with no claim to cut, before the first relocation, or without the ore. */
 export function hireSecurity(S) {
   const cost = securityCost(S);

@@ -257,11 +257,11 @@ export function createUI(h) {
     sect.hidden = !on;
     if (!on) return;
     const share = s.rival.share, cost = L.securityCost(s), cut = Math.min(share, RIVAL.securityCut);
-    setText($('rv-note'), share > 0
+    setText($('rv-note'), share >= 0.005
       ? 'SIPHON holds ' + L.fmtPct(share, 0) + ' of this belt. Your output ' + '-' + L.fmtPct(1 - L.rivalMult(s), 1) + '.'
       : 'SIPHON has no claim on this belt yet.');
     setFill($('rv-fill'), share / RIVAL.max * 100);
-    setText($('rv-meta'), 'Send a contested trip, or hire security (about ' + L.fmt(cost) + ' t) to push them back ' + Math.round(RIVAL.securityCut * 100) + ' points.\n' + RIVAL.name + ': ' + RIVAL.fullName + '.');
+    setText($('rv-meta'), 'Send a contested trip, or hire security (about ' + L.fmt(cost) + ' t) to push them back ' + (cut >= 0.005 ? L.fmtPct(cut, cut >= 0.01 ? 0 : 1) : 'a little') + '.\n' + RIVAL.name + ': ' + RIVAL.fullName + '.');
     setBtn({ btn: $('rv-btn'), bn: $('rv-bn'), bc: $('rv-bc') }, share > 0 && s.ore >= cost, 'Hire security', L.fmt(cost));
   }
   function updateXp(s, now) {

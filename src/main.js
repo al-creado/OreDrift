@@ -334,13 +334,16 @@ function onStartTrip(pick) {
   return true;
 }
 
+/** How far a claim fell, in words a player can read: 5%, 0.6%, or "a sliver". */
+const cutText = (c) => (c >= 0.005 ? L.fmtPct(c, c >= 0.01 ? 0 : 1) : 'a sliver');
+
 function onHireSecurity() {
   const r = L.hireSecurity(S);
   if (!r.ok) {
     if (S.rival.share > 0) ui.toast('Not enough ore to hire security.', 3000);
     return;
   }
-  ui.toast('Security hired for ' + L.fmt(r.cost) + ' t. SIPHON\'s claim fell by ' + Math.round(r.cut * 100) + ' points.', 3500);
+  ui.toast('Security hired for ' + L.fmt(r.cost) + ' t. SIPHON\'s claim fell by ' + cutText(r.cut) + '.', 3500);
   sounds.buy();
   refresh(); save();
 }
@@ -350,7 +353,7 @@ function onCollectTrip() {
   if (!r) return;
   ui.toast(r.lost
     ? 'The crew came back empty-handed. Better luck next trip.'
-    : 'Expedition back: +' + L.fmt(r.ore) + ' t and ' + r.data + ' research data.' + (r.cut > 0 ? ' SIPHON\'s claim fell by ' + Math.round(r.cut * 100) + ' points.' : ''), 4500);
+    : 'Expedition back: +' + L.fmt(r.ore) + ' t and ' + r.data + ' research data.' + (r.cut > 0 ? ' SIPHON\'s claim fell by ' + cutText(r.cut) + '.' : ''), 4500);
   if (!r.lost) sounds.claim();
   refresh(); save();
 }

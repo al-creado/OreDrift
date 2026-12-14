@@ -1762,6 +1762,22 @@ describe('SIPHON balance', () => {
     expect(total / ticks).toBeLessThan(0.03);
   });
 
+  it('heavy play (2 to 3 hours a day) with one contested trip a day sits near the 10% ceiling, which is the known limit of the tuning', () => {
+    const avgLoss = (hoursPerDay) => {
+      const S = rich(); let total = 0, ticks = 0;
+      for (let day = 0; day < 14; day++) {
+        for (let i = 0; i < hoursPerDay * 60; i++) { L.growRival(S, 60); total += 1 - L.rivalMult(S); ticks++; }
+        L.startTrip(S, { trip: 'sweep', risky: false, bias: 'balanced', contested: true }, 0, 0.9);
+        L.collectTrip(S, 4 * 3600 * 1000);
+      }
+      return total / ticks;
+    };
+    expect(avgLoss(2)).toBeGreaterThan(0.05);
+    expect(avgLoss(2)).toBeLessThanOrEqual(0.1);
+    expect(avgLoss(3)).toBeGreaterThan(0.08);
+    expect(avgLoss(3)).toBeLessThanOrEqual(0.1); // never past the ceiling; more trips or hiring security bring it down
+  });
+
   it('hiring security twice costs about 30 minutes of output and cuts 10 points', () => {
     const S = rich(); S.rival.share = 0.3; S.ore = 1e18;
     const o = L.ops(S) , c1 = L.hireSecurity(S).cost, c2 = L.hireSecurity(S).cost;
@@ -1769,6 +1785,35 @@ describe('SIPHON balance', () => {
     expect((c1 + c2) / (L.ops(S) * 60 * 30)).toBeGreaterThan(0.9);
     expect((c1 + c2) / (L.ops(S) * 60 * 30)).toBeLessThan(1.1);
     expect(o).toBeGreaterThan(0);
+  });
+});
+
+describe('SIPHON security pricing', () => {
+  const unlocked = (share = 0) => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 40, laser: 30 }; S.ore = 1e15; S.rival.share = share; return S; };
+  const minutes = (S) => L.securityCost(S) / (L.ops(S) * 60); // the price in minutes of output (output itself shrinks with SIPHON's share)
+
+  it('costs 15 minutes of output when SIPHON holds 5 points or more', () => {
+    expect(minutes(unlocked(0.05))).toBeCloseTo(15, 1);
+    expect(minutes(unlocked(0.3))).toBeCloseTo(15, 1);
+  });
+
+  it('costs in proportion when SIPHON holds less than 5 points, so a small claim is cheap to remove', () => {
+    expect(minutes(unlocked(0.02))).toBeCloseTo(15 * 0.4, 1);
+    const S = unlocked(0.02), cost = L.securityCost(S), r = L.hireSecurity(S);
+    expect(r).toMatchObject({ ok: true, cost });
+    expect(r.cut).toBeCloseTo(0.02, 10);
+    expect(S.ore).toBe(1e15 - cost);
+    expect(S.rival.share).toBe(0);
+  });
+
+  it('never charges more than the full price, and a tiny claim costs a tiny amount', () => {
+    const tiny = unlocked(0.00017);
+    expect(minutes(tiny)).toBeLessThan(0.1);
+    expect(L.securityCost(tiny)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('still shows the full price when SIPHON holds nothing', () => {
+    expect(minutes(unlocked(0))).toBeCloseTo(15, 1);
   });
 });
 
