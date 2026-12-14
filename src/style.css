@@ -410,3 +410,29 @@ html.retro #ups .vcard .buy { grid-column: 1 / -1; width: 100%; min-height: 44px
 #event-sect .chip.hot, .chip.hot { background: var(--ore); border-color: var(--ore); color: var(--ore-ink); font-weight: 700; }
 .chip.hot .ico { color: var(--ore-ink); }
 #event-sect .row { flex-wrap: wrap; }
+
+/* ---------- Goals: missions and the daily cache ---------- */
+.mrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.mrow[hidden] { display: none; }
+.micon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); border: 1px solid var(--line); color: var(--ore); }
+.micon.done { background: var(--ore); border-color: var(--ore); color: var(--ore-ink); }
+.mbody { min-width: 0; }
+.mtitle { font: 600 .95rem/1.25 var(--f-body); color: var(--text); overflow-wrap: break-word; }
+.mbar { height: 8px; margin: 6px 0 4px; border-radius: 99px; background: var(--ink); border: 1px solid var(--line); overflow: hidden; }
+.mbar i { display: block; height: 100%; width: 0; background: var(--ore); transition: width .3s; }
+.mnums { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 500 .72rem var(--f-mono); color: var(--muted); }
+.mact { display: grid; justify-items: end; }
+.mact .buy { min-width: 88px; }
+.qb { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
+.qb:disabled { opacity: .45; }
+.qb .adbadge { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--ore); color: var(--ore-ink); }
+.qb .adbadge[hidden] { display: none; }
+.cachebar .mtitle { font: 700 .95rem/1 var(--f-display); letter-spacing: .1em; text-transform: uppercase; color: var(--ore); }
+.cpips { display: flex; gap: 6px; margin-top: 6px; }
+.cpips b { width: 22px; height: 8px; border-radius: 99px; background: var(--ink); border: 1px solid var(--line); }
+.cpips b.on { background: var(--ore); border-color: var(--ore); }
+@container goals (max-width: 17.5rem) { .mrow { grid-template-columns: 44px minmax(0, 1fr); } .mrow .mact { grid-column: 1 / -1; justify-items: stretch; } .mrow .mact .buy, .mrow .mact .qb { width: 100%; border-radius: 10px; } }
+html.retro .mrow { grid-template-columns: 44px minmax(0, 1fr); }
+html.retro .mrow .mact { grid-column: 1 / -1; justify-items: stretch; }
+html.retro .mrow .mact .buy, html.retro .mrow .mact .qb { width: 100%; }
+#tab-goals .in { container: goals / inline-size; }

@@ -84,20 +84,19 @@
               <button class="btn primary stack" id="supply-btn" type="button"></button>
             </div>
             <div class="sect">
-              <div class="row"><h2>Daily missions</h2><span class="label" id="reset"></span></div>
+              <div class="row"><h2>Daily missions</h2><span id="reset"></span></div>
               <div class="mlist" id="missions"></div>
-              <p class="note" id="mdone" hidden></p>
-              <div class="cachebar">
-                <div class="row"><span class="cachetitle">Daily cache</span><span class="label" id="cache-time" hidden></span></div>
-                <div class="dots three" id="cache-dots" role="img"></div>
-                <p class="note" id="cache-note"></p>
-                <button class="btn primary" id="cache-btn" type="button">Locked</button>
+              <div class="chips" id="mdone" role="group" hidden></div>
+              <div class="mrow cachebar">
+                <div class="micon" id="cache-ico" aria-hidden="true"></div>
+                <div class="mbody"><div class="mtitle">Daily cache</div><div class="cpips" id="cache-dots" role="img"></div><div id="cache-time" hidden></div></div>
+                <div class="mact"><button class="buy" id="cache-btn" type="button"><span class="bn"></span><span class="bc"></span></button></div>
               </div>
             </div>
             <div class="sect" id="weekly-sect">
-              <div class="row"><h2>Weekly missions</h2><span class="label" id="wreset"></span></div>
+              <div class="row"><h2>Weekly missions</h2><span id="wreset"></span></div>
               <div class="mlist" id="weeklies"></div>
-              <p class="note" id="wdone" hidden></p>
+              <div class="chips" id="wdone" role="group" hidden></div>
             </div>
             <div class="sect">
               <div class="row"><h2>Commendations</h2><span class="pts" id="achcount">0</span></div>

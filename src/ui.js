@@ -2,7 +2,7 @@
 import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS, TRIPS, TRIP_RISKY, RIVAL } from './data.js';
 import * as L from './logic.js';
 import { beltFor, skinRockColors } from './belts.js';
-import { icon, chip } from './icons.js';
+import { icon, chip, MISSION_ICON } from './icons.js';
 import policyHtml from '../docs/index.html?raw'; // the hosted privacy policy page: one file feeds the web page and this in-app copy
 
 const $ = (id) => document.getElementById(id);
@@ -546,35 +546,28 @@ export function createUI(h) {
       if (i === 7) d.insertAdjacentHTML('beforeend', '<i title="Day 7 adds a bonus boost">' + icon('bolt', 12) + '</i>'); // the seventh day carries the bonus boost
       dots.appendChild(d); G.dots.push(d);
     }
+    const missionRow = (onSwap, onClaim, afterClaim) => {
+      const el = document.createElement('article'); el.className = 'mrow';
+      el.innerHTML = '<div class="micon" aria-hidden="true"></div><div class="mbody"><div class="mtitle"></div><div class="mbar" aria-hidden="true"><i></i></div><div class="mnums"><span class="np"></span><span class="rw"></span></div></div><div class="mact"><button class="qb swap" type="button"></button><button class="buy" type="button"><span class="bn">Claim</span><span class="bc"></span></button></div>';
+      const c = { el, mic: el.querySelector('.micon'), text: el.querySelector('.mtitle'), fill: el.querySelector('.mbar i'), np: el.querySelector('.np'), rw: el.querySelector('.rw'), swap: el.querySelector('.swap'), btn: el.querySelector('.buy'), bc: el.querySelector('.bc') };
+      c.swap.innerHTML = icon('swap', 18) + '<span class="adbadge" hidden>' + icon('play', 10) + '</span>'; c.badge = c.swap.querySelector('.adbadge');
+      c.swap.addEventListener('click', onSwap);
+      c.btn.addEventListener('click', () => { onClaim(); afterClaim(el); });
+      return c;
+    };
     const host = $('missions'); host.textContent = ''; G.m = [];
     for (let i = 0; i < 3; i++) {
-      const el = document.createElement('article'); el.className = 'card up';
-      el.innerHTML = '<div class="info"><p class="mtext"></p><div class="track"><div class="fill"></div></div><p class="meta"></p><button class="swap" type="button"></button></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
-      const c = { el, swap: el.querySelector('.swap'), text: el.querySelector('.mtext'), fill: el.querySelector('.fill'), meta: el.querySelector('.meta'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc') };
-      c.swap.addEventListener('click', () => h.onSwapMission(i));
-      c.btn.addEventListener('click', () => {
-        h.onClaimMission(i);
-        if (el.hidden) $('cache-btn').focus(); // the claimed card is gone; keep keyboard focus on the page
-      });
-      host.appendChild(el); G.m.push(c);
+      const c = missionRow(() => h.onSwapMission(i), () => h.onClaimMission(i), (el) => { if (el.hidden) $('cache-btn').focus(); }); // the claimed row is gone; keep keyboard focus on the page
+      host.appendChild(c.el); G.m.push(c);
     }
     const wh = $('weeklies'); wh.textContent = ''; G.w = [];
     for (let i = 0; i < 3; i++) {
-      const el = document.createElement('article'); el.className = 'card up';
-      el.innerHTML = '<div class="info"><p class="mtext"></p><div class="track"><div class="fill"></div></div><p class="meta"></p><button class="swap" type="button"></button></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
-      const c = { el, swap: el.querySelector('.swap'), text: el.querySelector('.mtext'), fill: el.querySelector('.fill'), meta: el.querySelector('.meta'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc') };
-      c.swap.addEventListener('click', () => h.onSwapWeekly(i));
-      c.btn.addEventListener('click', () => {
-        h.onClaimWeekly(i);
-        if (el.hidden) { const sect = $('weekly-sect'); sect.tabIndex = -1; sect.focus({ preventScroll: true }); } // the claimed card is gone; keep keyboard focus on the page
-      });
-      wh.appendChild(el); G.w.push(c);
+      const c = missionRow(() => h.onSwapWeekly(i), () => h.onClaimWeekly(i), (el) => { if (el.hidden) { const sect = $('weekly-sect'); sect.tabIndex = -1; sect.focus({ preventScroll: true }); } });
+      wh.appendChild(c.el); G.w.push(c);
     }
     const cd = $('cache-dots'); cd.textContent = ''; G.cache = [];
-    for (let i = 0; i < 3; i++) {
-      const d = document.createElement('span'); d.className = 'dot'; d.textContent = String(i + 1);
-      cd.appendChild(d); G.cache.push(d);
-    }
+    for (let i = 0; i < 3; i++) { const d = document.createElement('b'); cd.appendChild(d); G.cache.push(d); }
+    $('cache-ico').innerHTML = icon('crate', 20);
     $('supply-btn').addEventListener('click', () => h.onClaimSupply());
     $('ev-help-btn').innerHTML = icon('help', 16);
     $('ev-help-btn').addEventListener('click', () => { const open = $('ev-desc').hidden; $('ev-desc').hidden = !open; $('ev-help-btn').setAttribute('aria-expanded', String(open)); });
@@ -681,10 +674,24 @@ export function createUI(h) {
   function markNew(ids) { ids.forEach((id) => freshAch.add(id)); achKey = ''; }
   /** The Swap button of a mission card: hidden once the mission is done, and says what the swap costs. */
   function setSwap(c, done, free, s) {
-    const adOk = h.rewardsOpen();
+    const adOk = h.rewardsOpen(), label = free ? (L.adsRemoved(s) ? 'Swap this mission' : 'Swap this mission, free') : adOk ? 'Swap this mission, watch an ad' : 'Swap this mission, no ad ready';
     c.swap.hidden = done;
-    setText(c.swap, free ? (L.adsRemoved(s) ? 'Swap' : 'Swap · free') : adOk ? 'Swap · watch ad' : 'Swap · no ad ready');
+    c.swap.setAttribute('aria-label', label); c.swap.title = label;
+    c.badge.hidden = free; // a small play mark: swapping costs watching an ad
     c.swap.disabled = !free && !adOk;
+  }
+  /** Fills one mission row (daily or weekly): its icon, goal, progress bar and numbers, reward chip, and the Swap or Claim button. */
+  function paintMission(c, m, rew, free, s) {
+    const done = m.progress >= m.target;
+    c.el.hidden = m.claimed; // claimed missions leave the list
+    setText(c.text, L.missionText(m)); setFill(c.fill, 100 * m.progress / m.target);
+    setText(c.np, L.fmt(m.progress) + ' / ' + L.fmt(m.target));
+    setHtml(c.rw, chip('ore', '+' + L.fmt(rew), 'dim')); c.rw.hidden = done; // a finished mission shows its reward on the Claim button instead
+    c.mic.classList.toggle('done', done); setHtml(c.mic, icon(done ? 'check' : (MISSION_ICON[m.type] || 'tap'), 20));
+    setSwap(c, done, free, s);
+    c.btn.hidden = !done; c.btn.disabled = !done; c.btn.classList.toggle('can', done);
+    setHtml(c.bc, icon('ore', 14) + L.fmt(rew));
+    c.btn.setAttribute('aria-label', 'Claim ' + L.fmt(rew) + ' ore for: ' + L.missionText(m));
   }
   function updateGoals(s, date) {
     const D = s.daily; if (!D) return;
@@ -722,48 +729,31 @@ export function createUI(h) {
 
     const mid = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     const left = Math.max(0, Math.floor((mid - date) / 60000));
-    setText($('reset'), Math.floor(left / 60) + 'h ' + (left % 60) + 'm left');
+    setHtml($('reset'), chip('clock', Math.floor(left / 60) + 'h ' + (left % 60) + 'm', 'dim'));
     const rew = L.missionReward(s);
-    D.missions.forEach((m, i) => {
-      const c = G.m[i], done = m.progress >= m.target;
-      c.el.hidden = m.claimed; // claimed missions leave the list
-      setText(c.text, L.missionText(m)); setFill(c.fill, 100 * m.progress / m.target);
-      setText(c.meta, L.fmt(m.progress) + ' / ' + L.fmt(m.target) + '\nReward about ' + L.fmt(rew) + ' t');
-      setSwap(c, done, L.swapIsFree(s), s);
-      if (done) setBtn(c, true, 'Claim', '+' + L.fmt(rew));
-      else setBtn(c, false, Math.floor(100 * m.progress / m.target) + '%', '');
-    });
+    D.missions.forEach((m, i) => paintMission(G.m[i], m, rew, L.swapIsFree(s), s));
     const W = s.weekly;
     if (W) {
       const wrew = L.weeklyReward(s), wLeft = Math.max(0, L.weekEndsAt(date) - date.getTime());
-      setText($('wreset'), leftText(wLeft) + ' left');
-      W.missions.forEach((m, i) => {
-        const c = G.w[i], done = m.progress >= m.target;
-        c.el.hidden = m.claimed;
-        setText(c.text, L.missionText(m)); setFill(c.fill, 100 * m.progress / m.target);
-        setText(c.meta, L.fmt(m.progress) + ' / ' + L.fmt(m.target) + '\nReward about ' + L.fmt(wrew) + ' t');
-        setSwap(c, done, L.swapIsFreeWeekly(s), s);
-        if (done) setBtn(c, true, 'Claim', '+' + L.fmt(wrew));
-        else setBtn(c, false, Math.floor(100 * m.progress / m.target) + '%', '');
-      });
-      const wAll = W.missions.every((m) => m.claimed);
-      $('wdone').hidden = !wAll;
-      if (wAll) setText($('wdone'), 'All done for this week. New missions arrive on Monday.');
+      setHtml($('wreset'), chip('clock', leftText(wLeft), 'dim'));
+      W.missions.forEach((m, i) => paintMission(G.w[i], m, wrew, L.swapIsFreeWeekly(s), s));
+      const wAll = W.missions.every((m) => m.claimed), wd = $('wdone');
+      wd.hidden = !wAll;
+      if (wAll) { setHtml(wd, chip('check', 'All done') + chip('clock', 'new on Monday', 'dim')); wd.setAttribute('aria-label', 'All done for this week. New missions arrive on Monday.'); }
     }
     $('weekly-sect').hidden = !W;
     const got = D.missions.filter((m) => m.claimed).length, all = got === 3, cr = L.chestReward(s);
     const md = $('mdone'); md.hidden = !all;
-    if (all) setText(md, D.chest ? 'All done for today. New missions arrive at midnight.' : 'All three missions done. Open your cache below.');
+    if (all) { setHtml(md, chip('check', 'All done') + (D.chest ? chip('clock', 'new at midnight', 'dim') : chip('crate', 'open your cache', 'dim'))); md.setAttribute('aria-label', D.chest ? 'All done for today. New missions arrive at midnight.' : 'All three missions done. Open your cache below.'); }
     G.cache.forEach((d, i) => d.classList.toggle('on', i < got));
-    $('cache-dots').hidden = D.chest; // once opened, the 1 2 3 give way to the countdown
+    $('cache-dots').hidden = D.chest; // once opened, the pips give way to the countdown
     $('cache-time').hidden = !D.chest;
-    if (D.chest) setText($('cache-time'), 'Next in ' + Math.floor(left / 60) + 'h ' + (left % 60) + 'm');
+    if (D.chest) setHtml($('cache-time'), chip('clock', Math.floor(left / 60) + 'h ' + (left % 60) + 'm', 'dim'));
     $('cache-dots').setAttribute('aria-label', got + ' of 3 missions claimed');
-    setText($('cache-note'), D.chest
-      ? 'Opened for today. The next one arrives at midnight.'
-      : (all ? 'Ready to open.' : 'Claim all three missions to unlock it.') + ' Pays about ' + L.fmt(cr) + ' t and ×' + FRENZY_MULT + ' output for 60\u00a0s.');
-    const cb = $('cache-btn'); cb.disabled = D.chest || !all;
-    setText(cb, D.chest ? 'Opened' : all ? 'Open +' + L.fmt(cr) : 'Locked');
+    const cb = $('cache-btn'); cb.disabled = D.chest || !all; cb.classList.toggle('can', !cb.disabled);
+    setHtml($('cache-btn').querySelector('.bn'), D.chest ? icon('check', 18) : 'Open');
+    setHtml($('cache-btn').querySelector('.bc'), D.chest ? '' : icon('ore', 14) + L.fmt(cr));
+    cb.setAttribute('aria-label', D.chest ? 'Daily cache opened for today. The next one arrives at midnight.' : 'Open the daily cache, ' + L.fmt(cr) + ' ore and ×' + FRENZY_MULT + ' output for 60 seconds' + (all ? '' : '. Claim all three missions to unlock it'));
 
     updateAch(s);
     if (goalsFocus) { const f = goalsFocus; goalsFocus = null; spotlightReward(s, f); }
