@@ -491,3 +491,11 @@ html.retro .mrow .mact .qb { border-radius: 0; }
 #save-note { justify-content: center; }
 .grp .ico { vertical-align: -4px; margin-right: 6px; color: var(--ore); }
 #tab-belt .in { container: goals / inline-size; }
+
+/* ---------- Belt: headers wrap, rows can shrink ---------- */
+[data-bview] .row { flex-wrap: wrap; }
+.srow .slabel { overflow-wrap: anywhere; }
+.srow .btn { flex: none; }
+[data-bview] .chip { max-width: 100%; white-space: normal; }
+.cmp .cv { min-width: 0; max-width: 100%; }
+html.retro .beltseg button { font-size: .5rem; letter-spacing: 0; padding-left: 2px; padding-right: 2px; }
