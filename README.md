@@ -59,6 +59,10 @@ The version appears in two places, and they should match:
 - `android/app/build.gradle`: `versionName` and `versionCode`. Raise `versionCode` for every upload to Play (it can never repeat).
 - `package.json`: `version`, which is the number shown in Settings inside the game.
 
+### Automatic release to closed testing
+
+Pushing a tag like `v0.6.1` builds the signed bundle and sends it to the Google Play closed-testing track, published and sent for review (or saved as a draft if Play will not take a published release), with the release notes from `store/whatsnew/whatsnew-en-US`. One-time setup of the secrets and the steps are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ### Release build
 
 1. Create an upload key once (and back it up; Play expects the same key for every upload). From `android/`:

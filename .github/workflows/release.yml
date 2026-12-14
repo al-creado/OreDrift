@@ -1,0 +1,145 @@
+# Builds the signed release bundle and sends it to the Google Play closed-testing track.
+# Setup and the secrets it needs: docs/RELEASING.md.
+name: Release to closed testing
+
+on:
+  push:
+    tags: ['v*']              # a tag such as v0.6.1 builds AND uploads
+  workflow_dispatch:           # "Run workflow" in GitHub; builds and signs, uploads only if you tick the box
+    inputs:
+      version:
+        description: 'Version name, for example 0.6.1 (no v)'
+        required: true
+      upload:
+        description: 'Upload to Google Play (leave off for a dry run that only builds and signs)'
+        type: boolean
+        default: false
+
+concurrency: release          # never two releases at once
+
+permissions:
+  contents: write             # to attach the bundle to a GitHub release
+
+env:
+  PACKAGE_NAME: com.al.oredrift
+  EXPECTED_SHA1_PREFIX: '18:13:0D:74'   # the upload key Google expects; stops a wrong keystore early
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Work out the version
+        id: ver
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_UPLOAD: ${{ inputs.upload }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then v="${REF_NAME#v}"; upload=true; else v="$INPUT_VERSION"; upload="$INPUT_UPLOAD"; fi
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::The version must look like 0.6.1, got '$v'"; exit 1; fi
+          code=$((100 + RUN_NUMBER))   # always counts up, and starts well above the codes already used
+          echo "name=$v" >> "$GITHUB_OUTPUT"; echo "code=$code" >> "$GITHUB_OUTPUT"; echo "upload=$upload" >> "$GITHUB_OUTPUT"
+          echo "Building $v (version code $code), upload: $upload"
+
+      - name: Check the release notes
+        env:
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: |
+          f=store/whatsnew/whatsnew-en-US
+          [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }
+          n=$(python3 -c "import sys; print(len(open(sys.argv[1], encoding='utf-8').read().rstrip('\n')))" "$f")
+          [ "$n" -le 500 ] || { echo "::error::The release notes are $n characters; Play allows 500"; exit 1; }
+          head -n 1 "$f" | grep -Fq "$VERSION" || { echo "::error::The first line of $f must mention $VERSION. Update the notes for this release."; exit 1; }
+
+      - uses: actions/setup-node@v4.1.0
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4.5.0
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Install and test
+        run: npm ci && npm test
+      - name: Build the web app (the version shown in Settings follows the tag)
+        env:
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version && npm run sync
+
+      - name: Set up signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for s in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do [ -n "${!s}" ] || { echo "::error::The secret $s is not set (see docs/RELEASING.md)"; exit 1; }; done
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          { echo "storeFile=upload-keystore.jks"; echo "storePassword=$KEYSTORE_PASSWORD"; echo "keyAlias=$KEY_ALIAS"; echo "keyPassword=$KEY_PASSWORD"; } > android/keystore.properties
+          sha=$(keytool -list -v -keystore android/upload-keystore.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -m1 'SHA1:' | awk '{print $2}')
+          case "$sha" in "$EXPECTED_SHA1_PREFIX"*) echo "Signing key fingerprint starts $EXPECTED_SHA1_PREFIX: ok";; *) echo "::error::This keystore is not the upload key Google expects (its SHA1 starts $(printf '%s' "$sha" | cut -c1-11))"; exit 1;; esac
+
+      - name: Build the signed bundle
+        working-directory: android
+        env:
+          CODE: ${{ steps.ver.outputs.code }}
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: ./gradlew bundleRelease -PORE_VERSION_CODE="$CODE" -PORE_VERSION_NAME="$VERSION"
+
+      - name: Rename the bundle
+        env:
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: cp android/app/build/outputs/bundle/release/app-release.aab "ore-drift-$VERSION.aab"
+
+      - uses: actions/upload-artifact@v4.4.3
+        with:
+          name: ore-drift-${{ steps.ver.outputs.name }}-aab
+          path: ore-drift-${{ steps.ver.outputs.name }}.aab
+          retention-days: 30
+
+      - name: Attach the bundle to a GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2.0.8
+        with:
+          files: ore-drift-${{ steps.ver.outputs.name }}.aab
+          generate_release_notes: true
+
+      - name: Send to Google Play (published to the closed-testing track, sent for review)
+        id: play
+        if: steps.ver.outputs.upload == 'true'
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ore-drift-${{ steps.ver.outputs.name }}.aab
+          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: completed
+          releaseName: ${{ steps.ver.outputs.name }}
+          whatsNewDirectory: store/whatsnew
+
+      - name: Play refused a published release, so save it as a draft instead
+        if: steps.ver.outputs.upload == 'true' && steps.play.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ore-drift-${{ steps.ver.outputs.name }}.aab
+          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: draft
+          releaseName: ${{ steps.ver.outputs.name }}
+          whatsNewDirectory: store/whatsnew
+
+      - name: Say what happened
+        if: steps.ver.outputs.upload == 'true'
+        env:
+          OUTCOME: ${{ steps.play.outcome }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then echo "::notice::Published to the closed-testing track and sent for review."
+          else echo "::warning::Play would not accept a published release, so the bundle was saved as a DRAFT. Open Play Console, Test and release, Closed testing, and roll it out there."; fi
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -f android/upload-keystore.jks android/keystore.properties

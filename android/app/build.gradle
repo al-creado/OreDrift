@@ -8,6 +8,10 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }
 
+// The release workflow (.github/workflows/release.yml) passes the version it builds with; local builds use the numbers below.
+def oreVersionCode = (project.findProperty('ORE_VERSION_CODE') ?: '9').toInteger()
+def oreVersionName = (project.findProperty('ORE_VERSION_NAME') ?: '0.6.0')
+
 android {
     namespace = "com.al.oredrift"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,8 +19,8 @@ android {
         applicationId "com.al.oredrift"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "0.6.0"
+        versionCode oreVersionCode
+        versionName oreVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
