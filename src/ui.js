@@ -437,19 +437,19 @@ export function createUI(h) {
     if (k.slot === 'fleet') return 'linear-gradient(135deg, ' + k.paint.hull + ' 50%, ' + k.paint.mid + ' 50%)';
     return 'linear-gradient(135deg, ' + (k.sky.nebula || '#0b1020') + ' 50%, ' + k.sky.star + ' 50%)';
   };
+  const SLOT_ICON = { rock: 'tap', fleet: 'fleet', sky: 'stars' };
   function buildSkins() {
     const host = $('skins'); host.textContent = ''; skinEls.length = 0;
     SKIN_SLOTS.forEach((slot) => {
-      const g = document.createElement('h3'); g.className = 'grp'; g.textContent = slot.name; host.appendChild(g);
-      const n = document.createElement('p'); n.className = 'note'; n.textContent = slot.note; host.appendChild(n);
-      const list = document.createElement('div'); list.className = 'skinlist'; host.appendChild(list);
+      const g = document.createElement('h3'); g.className = 'grp'; g.innerHTML = icon(SLOT_ICON[slot.id] || 'star', 16) + slot.name; host.appendChild(g);
+      const list = document.createElement('div'); list.className = 'achgrid skinlist'; host.appendChild(list);
       const defaults = { id: '', slot: slot.id, name: slot.id === 'rock' ? 'Belt colours' : 'Standard', cost: 0, meta: slot.id === 'rock' ? 'Changes with each belt.' : 'The original look.' };
       [defaults, ...SKINS.filter((k) => k.slot === slot.id)].forEach((k) => {
-        const el = document.createElement('article'); el.className = 'card up';
-        el.innerHTML = '<div class="info"><h3 class="name"><span class="sw"></span><span class="nm"></span></h3><p class="meta"></p></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
+        const el = document.createElement('article'); el.className = 'at skin';
+        el.innerHTML = '<div class="atop"><span class="sw"></span><div class="abody"><h3 class="atitle"></h3><span class="atags chips"></span></div></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
         el.querySelector('.sw').style.background = swatch(k.id ? k : null);
-        el.querySelector('.nm').textContent = k.name;
-        const c = { skin: k, meta: el.querySelector('.meta'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc') };
+        el.querySelector('.atitle').textContent = k.name;
+        const c = { root: el, skin: k, tags: el.querySelector('.atags'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc') };
         c.btn.addEventListener('click', () => { if (!k.id || L.owns_skin(S(), k.id)) h.onWearSkin(slot.id, k.id); else if (k.streak === undefined) h.onBuySkin(k.id); });
         list.appendChild(el); skinEls.push(c);
       });
@@ -457,17 +457,21 @@ export function createUI(h) {
   }
   function updateSkins(s) {
     const spare = L.spendablePoints(s);
-    setText($('skin-pts'), String(spare));
-    setText($('skin-note'), 'Skins are bought with survey points, 1 for every relocation, or earned with a daily supply streak. They only change how the game looks, and spending points never lowers your bonus.');
+    setHtml($('skin-pts'), chip('star', String(spare), '', 16)); $('skin-pts').setAttribute('aria-label', spare + ' survey points to spend');
+    setText($('skin-note'), 'Skins are bought with survey points, 1 for every relocation, or earned with a daily supply streak. They only change how the game looks, and spending points never lowers your bonus. ' + SKIN_SLOTS.map((x) => x.name + ': ' + x.note).join(' '));
     skinEls.forEach((c) => {
       const k = c.skin, worn = k.id ? L.wornSkin(s, k.slot) === k : !L.wornSkin(s, k.slot);
       const owned = !k.id || L.owns_skin(s, k.id);
       const streakSkin = k.streak !== undefined;
-      setText(c.meta, owned ? (k.meta || (streakSkin ? 'Streak reward: ' + k.streak + ' days' : 'Owned')) : streakSkin ? 'Reach a ' + k.streak + '-day supply streak. Your best: ' + s.stats.best + '.' : 'Costs ' + k.cost + ' survey point' + (k.cost === 1 ? '' : 's'));
-      if (worn) setBtn(c, false, 'Worn', '');
-      else if (owned) setBtn(c, true, 'Wear', '');
-      else if (streakSkin) setBtn(c, false, 'Locked', k.streak + ' days');
-      else setBtn(c, spare >= k.cost, 'Buy', k.cost + ' survey pt' + (k.cost === 1 ? '' : 's'));
+      c.root.classList.toggle('worn', worn);
+      setHtml(c.tags, owned ? (streakSkin ? chip('flame', k.streak + 'd', 'dim', 12) : '') : streakSkin ? chip('flame', k.streak + 'd', 'dim', 12) : chip('star', String(k.cost), 'dim', 12));
+      const said = owned ? (k.meta || (streakSkin ? 'Streak reward: ' + k.streak + ' days' : 'Owned')) : streakSkin ? 'Reach a ' + k.streak + '-day supply streak. Your best: ' + s.stats.best + '.' : 'Costs ' + k.cost + ' survey point' + (k.cost === 1 ? '' : 's');
+      c.btn.setAttribute('aria-label', (worn ? 'Worn: ' : owned ? 'Wear ' : streakSkin ? 'Locked: ' : 'Buy ') + k.name + '. ' + said);
+      c.root.title = said;
+      if (worn) { setHtml(c.bn, icon('check', 16)); setHtml(c.bc, ''); c.btn.disabled = true; c.btn.classList.remove('can'); }
+      else if (owned) { setText(c.bn, 'Wear'); setHtml(c.bc, ''); c.btn.disabled = false; c.btn.classList.add('can'); }
+      else if (streakSkin) { setHtml(c.bn, icon('lock', 16)); setHtml(c.bc, ''); c.btn.disabled = true; c.btn.classList.remove('can'); }
+      else { const can = spare >= k.cost; setText(c.bn, 'Buy'); setHtml(c.bc, icon('star', 14) + k.cost); c.btn.disabled = !can; c.btn.classList.toggle('can', can); }
     });
   }
 
@@ -502,30 +506,34 @@ export function createUI(h) {
   function updateBelt(s) {
     if (activeTab !== 'belt') return;
     $('bs-relocate').hidden = L.prestigeGain(s) < 1;           // a relocation is ready
-    const pv = L.relocatePreview(s), g = pv.gain;
-    setText($('pts'), String(s.points));
+    const pv = L.relocatePreview(s), g = pv.gain, belt = beltFor(s.runs), next = beltFor(s.runs + 1);
+    setHtml($('rl-belt-chip'), chip('belt', belt.name, 'dim', 16)); $('rl-belt-chip').setAttribute('aria-label', 'Current belt: ' + belt.name);
+    setHtml($('rl-pts-chip'), chip('star', String(s.points), 'dim', 16)); $('rl-pts-chip').setAttribute('aria-label', s.points + ' survey points');
     updateSkins(s);
-    setText($('beltname'), 'Current belt: ' + beltFor(s.runs).name);
-    $('relocate').disabled = g < 1;
+    const btn = $('relocate'); btn.disabled = g < 1;
 
-    // What relocating gives (and costs), spelled out.
-    setText($('rl-gain'), g >= 1
-      ? '+1 survey point, and everything you earn ×' + pv.ratio.toFixed(2)
-      : 'Not yet: ' + L.fmt(Math.max(0, pv.nextAt - s.total)) + ' t to go');
+    // What relocating gives (and costs), as chips and before-to-after rows.
+    const gainSaid = g >= 1 ? '+1 survey point, and everything you earn ×' + pv.ratio.toFixed(2) : 'Not yet: ' + L.fmt(Math.max(0, pv.nextAt - s.total)) + ' t to go';
+    setHtml($('rl-gain'), g >= 1 ? chip('star', '+1', 'hot', 16) + chip('bolt', '×' + pv.ratio.toFixed(2), 'hot', 16) : chip('lock', '', 'dim', 16) + chip('ore', L.fmt(Math.max(0, pv.nextAt - s.total)) + ' to go', '', 16));
+    $('rl-gain').setAttribute('aria-label', gainSaid);
     setFill($('rl-fill'), pv.progress * 100);
-    setText($('relnote'), (g >= 1 ? 'More bonus' : 'Your first bonus') + ' comes at ' + L.fmt(pv.nextAt) + ' t this run (' + L.fmt(s.total) + ' so far). The bar shows the way there.');
+    setHtml($('rl-sofar'), chip('ore', L.fmt(s.total), 'dim')); setHtml($('rl-target'), chip('flag', L.fmt(pv.nextAt), 'dim'));
+    $('rl-nums').setAttribute('aria-label', (g >= 1 ? 'More bonus' : 'Your first bonus') + ' comes at ' + L.fmt(pv.nextAt) + ' t this run (' + L.fmt(s.total) + ' so far). The bar shows the way there.');
     $('rl-detail').hidden = g < 1;
-    setText($('rl-pts'), pv.pointsBefore + ' → ' + pv.pointsAfter);
-    setText($('rl-sb'), '+' + pct(pv.surveyBefore) + ' → +' + pct(pv.surveyAfter));
-    setText($('rl-total'), '+' + L.fmtPct(pv.bonusBefore, 0) + ' → +' + L.fmtPct(pv.bonusAfter, 0));
-    setText($('rl-belt'), beltFor(s.runs).name + ' → ' + beltFor(s.runs + 1).name);
+    const arrow = (a, b) => a + ' → ' + b;
+    setHtml($('rl-pts'), chip('star', arrow(pv.pointsBefore, pv.pointsAfter), '', 14));
+    setHtml($('rl-sb'), chip('bolt', arrow('+' + pct(pv.surveyBefore), '+' + pct(pv.surveyAfter)), '', 14));
+    setHtml($('rl-total'), chip('ore', arrow('+' + L.fmtPct(pv.bonusBefore, 0), '+' + L.fmtPct(pv.bonusAfter, 0)), '', 14));
+    setHtml($('rl-belt'), chip('belt', arrow(belt.name, next.name), '', 14));
     const lose = pv.lose;
-    setText($('rl-lose'), L.fmt(lose.ore) + ' t of ore, ' + lose.vessels + ' vessel' + (lose.vessels === 1 ? '' : 's') + ', ' + lose.upgrades + ' upgrade' + (lose.upgrades === 1 ? '' : 's') + ' and this run\'s ' + L.fmt(lose.run) + ' t of progress.');
-    setText($('snd'), s.sound ? 'On' : 'Off'); $('snd').setAttribute('aria-pressed', String(s.sound));
-    setText($('mus'), s.music ? 'On' : 'Off'); $('mus').setAttribute('aria-pressed', String(s.music));
-    setText($('hap'), s.haptics ? 'On' : 'Off'); $('hap').setAttribute('aria-pressed', String(s.haptics));
-    const nb = $('notify');
-    if (!$('notify-row').hidden) { setText(nb, s.notify ? 'On' : 'Off'); nb.setAttribute('aria-pressed', String(!!s.notify)); }
+    setHtml($('rl-lose'), chip('ore', L.fmt(lose.ore), 'dim') + chip('fleet', lose.vessels + (lose.vessels === 1 ? ' vessel' : ' vessels'), 'dim') + chip('ups', lose.upgrades + (lose.upgrades === 1 ? ' upgrade' : ' upgrades'), 'dim') + chip('clock', 'run ' + L.fmt(lose.run), 'dim'));
+    $('rl-lose').setAttribute('aria-label', 'You lose: ' + L.fmt(lose.ore) + ' t of ore, ' + lose.vessels + ' vessel' + (lose.vessels === 1 ? '' : 's') + ', ' + lose.upgrades + ' upgrade' + (lose.upgrades === 1 ? '' : 's') + ' and this run\'s ' + L.fmt(lose.run) + ' t of progress.');
+    const idle = '<span class="bn">Relocate</span><span class="bc">' + (g >= 1 ? icon('star', 14) + '+1' : icon('lock', 14)) + '</span>';
+    btn.__idle = idle; if (!btn.__armed) setHtml(btn, idle); // while "tap again" is showing, leave it alone
+    btn.setAttribute('aria-label', g >= 1 ? 'Relocate to ' + next.name + ': ' + gainSaid : 'Relocate: ' + gainSaid);
+    const sw = (el, on) => { el.setAttribute('aria-checked', String(!!on)); el.classList.toggle('on', !!on); };
+    sw($('snd'), s.sound); sw($('mus'), s.music); sw($('hap'), s.haptics);
+    if (!$('notify-row').hidden) sw($('notify'), s.notify);
   }
 
   /** "2d 5h", "5h 12m" or "9m" for a span in milliseconds. */
@@ -883,11 +891,14 @@ export function createUI(h) {
     TABS.forEach((t) => { $('tab-' + t).hidden = t !== name; });
     if (switching && name !== 'fleet') $('tab-' + name).scrollTop = 0; // Fleet keeps its place; the others start at the top (Goals then jumps to a waiting reward)
   }
-  function confirmable(btn, label, armedLabel, action) {
+  /** A button that needs two taps: the first shows `armedHtml` for 4 seconds, the second runs `action`. `idle()` gives the markup to go back to. */
+  function confirmable(btn, idle, armedHtml, action) {
     let armed = false, timer = 0;
+    const show = (html) => { btn.__h = html; btn.innerHTML = html; };
+    const back = () => { armed = false; btn.__armed = false; show(idle()); };
     btn.addEventListener('click', () => {
-      if (!armed) { armed = true; btn.textContent = armedLabel; timer = setTimeout(() => { armed = false; btn.textContent = label; }, 4000); return; }
-      clearTimeout(timer); armed = false; btn.textContent = label; action();
+      if (!armed) { armed = true; btn.__armed = true; show(armedHtml); timer = setTimeout(back, 4000); return; }
+      clearTimeout(timer); back(); action();
     });
   }
 
@@ -899,8 +910,16 @@ export function createUI(h) {
       h.onRefresh();
     }));
     document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => { selectTab(b.dataset.tab); h.onRefresh(); }));
-    confirmable($('relocate'), 'Relocate', 'Tap again to relocate', h.onRelocate);
-    confirmable($('wipe'), 'Wipe save', 'Tap again to wipe', h.onWipe);
+    const wipeIdle = icon('trash', 18) + 'Wipe save'; setHtml($('wipe'), wipeIdle);
+    confirmable($('relocate'), () => $('relocate').__idle || '<span class="bn">Relocate</span>', '<span class="bn">Tap again</span><span class="bc">' + icon('help', 14) + 'to relocate</span>', h.onRelocate);
+    confirmable($('wipe'), () => wipeIdle, icon('trash', 18) + 'Tap again to wipe', h.onWipe);
+    setHtml($('privacy'), icon('doc', 18) + 'Privacy policy'); setHtml($('save-note'), chip('lock', 'saved on this device', 'dim'));
+    document.querySelectorAll('.sico[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i, 22); });
+    const BELT_ICON = { relocate: 'belt', cosmetics: 'palette', settings: 'gear' };
+    document.querySelectorAll('#beltseg button').forEach((b) => b.insertAdjacentHTML('afterbegin', icon(BELT_ICON[b.dataset.v], 22)));
+    $('rl-help-btn').innerHTML = icon('help', 16); $('skin-help-btn').innerHTML = icon('help', 16);
+    $('rl-help-btn').addEventListener('click', () => { const open = $('rl-help').hidden; $('rl-help').hidden = !open; $('rl-help-btn').setAttribute('aria-expanded', String(open)); });
+    $('skin-help-btn').addEventListener('click', () => { const open = $('skin-note').hidden; $('skin-note').hidden = !open; $('skin-help-btn').setAttribute('aria-expanded', String(open)); });
     document.querySelectorAll('#achseg button').forEach((b) => b.addEventListener('click', () => {
       achView = b.dataset.v; achKey = '';
       document.querySelectorAll('#achseg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));

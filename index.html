@@ -157,49 +157,43 @@
 
         <section class="scroll" id="tab-belt" role="tabpanel" aria-label="Belt" hidden>
           <div class="in list">
-            <div class="seg beltseg" id="beltseg" role="group" aria-label="Belt sections">
+            <div class="opt beltseg" id="beltseg" role="group" aria-label="Belt sections" style="--n:3">
               <button type="button" data-v="relocate" aria-pressed="true">Relocate<span class="badge" id="bs-relocate" hidden></span></button>
               <button type="button" data-v="cosmetics" aria-pressed="false">Cosmetics</button>
               <button type="button" data-v="settings" aria-pressed="false">Settings</button>
             </div>
             <div class="sect" data-bview="relocate">
-              <h2>Relocate</h2>
-              <p class="note" id="beltname"></p>
-              <p class="note">Leave this belt for a richer one. You get 1 survey point to spend on skins, and a permanent bonus to all your output and taps that grows with how much you mined.</p>
-              <div class="row"><span class="label">Survey points</span><span class="pts" id="pts">0</span></div>
-              <div class="rl-gain" id="rl-gain"></div>
-              <div class="track"><div class="fill" id="rl-fill"></div></div>
-              <p class="note" id="relnote"></p>
+              <div class="row" id="rl-head"><h2>Relocate</h2><div class="chips"><span id="rl-belt-chip" role="img"></span><span id="rl-pts-chip" role="img"></span><button class="qbtn" id="rl-help-btn" type="button" aria-label="How relocating works" aria-expanded="false"></button></div></div>
+              <p class="vhelp" id="rl-help" hidden>Leave this belt for a richer one. You get 1 survey point to spend on skins, and a permanent bonus to all your output and taps that grows with how much you mined. You keep: survey points, skins, commendations, lifetime ore, relocations, missions and streak, and shop purchases.</p>
+              <div class="chips big" id="rl-gain" role="group"></div>
+              <div class="mbar" aria-hidden="true"><i id="rl-fill"></i></div>
+              <div class="mnums" id="rl-nums" role="group"><span id="rl-sofar"></span><span id="rl-target"></span></div>
               <div class="rl-detail" id="rl-detail" hidden>
-                <dl class="stats">
-                  <dt>Survey points</dt><dd id="rl-pts"></dd>
-                  <dt>Survey bonus</dt><dd id="rl-sb"></dd>
-                  <dt>All output and taps</dt><dd id="rl-total"></dd>
-                  <dt>Belt</dt><dd id="rl-belt"></dd>
-                </dl>
-                <p class="note"><strong>You lose:</strong> <span id="rl-lose"></span></p>
-                <p class="note"><strong>You keep:</strong> survey points, skins, commendations, lifetime ore, relocations, missions and streak, and shop purchases.</p>
+                <div class="cmp"><span class="cl">Points</span><span class="cv" id="rl-pts"></span></div>
+                <div class="cmp"><span class="cl">Survey bonus</span><span class="cv" id="rl-sb"></span></div>
+                <div class="cmp"><span class="cl">Output &amp; taps</span><span class="cv" id="rl-total"></span></div>
+                <div class="cmp"><span class="cl">Belt</span><span class="cv" id="rl-belt"></span></div>
+                <div class="cmp lose"><span class="cl warn">You lose</span><span class="cv chips" id="rl-lose" role="group"></span></div>
               </div>
-              <button class="btn primary" id="relocate" type="button" disabled>Relocate</button>
+              <button class="btn primary stack" id="relocate" type="button" disabled></button>
             </div>
             <div class="sect" data-bview="cosmetics" hidden>
-              <h2>Cosmetics</h2>
-              <div class="row"><span class="label">Survey points to spend</span><span class="pts" id="skin-pts">0</span></div>
-              <p class="note" id="skin-note"></p>
+              <div class="row"><h2>Cosmetics</h2><div class="chips"><span id="skin-pts" role="img"></span><button class="qbtn" id="skin-help-btn" type="button" aria-label="How skins work" aria-expanded="false"></button></div></div>
+              <p class="vhelp" id="skin-note" hidden></p>
               <div id="skins"></div>
             </div>
             <div class="sect" data-bview="settings" hidden>
               <h2>Settings</h2>
-              <div class="row"><span>Sound effects</span><button class="btn" id="snd" type="button" aria-pressed="true">On</button></div>
-              <div class="row"><span>Music</span><button class="btn" id="mus" type="button" aria-pressed="true">On</button></div>
-              <div class="row"><span>Vibration</span><button class="btn" id="hap" type="button" aria-pressed="true">On</button></div>
-              <div class="row"><span>How to play</span><button class="btn" id="howto" type="button">Show</button></div>
-              <div id="notify-row" class="row" hidden><span>Reminders</span><button class="btn" id="notify" type="button" aria-pressed="false">Off</button></div>
-              <div id="adprivacy-row" class="row" hidden><span>Ad privacy choices</span><button class="btn" id="adprivacy" type="button">Open</button></div>
-              <button class="btn danger" id="wipe" type="button">Wipe save</button>
-              <p class="note">Progress is saved on this device only.</p>
+              <div class="srow"><span class="sico" data-i="speaker" aria-hidden="true"></span><span class="slabel">Sound effects</span><button class="switch" id="snd" type="button" role="switch" aria-checked="true" aria-label="Sound effects"></button></div>
+              <div class="srow"><span class="sico" data-i="music" aria-hidden="true"></span><span class="slabel">Music</span><button class="switch" id="mus" type="button" role="switch" aria-checked="true" aria-label="Music"></button></div>
+              <div class="srow"><span class="sico" data-i="vibrate" aria-hidden="true"></span><span class="slabel">Vibration</span><button class="switch" id="hap" type="button" role="switch" aria-checked="true" aria-label="Vibration"></button></div>
+              <div id="notify-row" class="srow" hidden><span class="sico" data-i="bell" aria-hidden="true"></span><span class="slabel">Reminders</span><button class="switch" id="notify" type="button" role="switch" aria-checked="false" aria-label="Reminders"></button></div>
+              <div class="srow"><span class="sico" data-i="help" aria-hidden="true"></span><span class="slabel">How to play</span><button class="btn" id="howto" type="button">Show</button></div>
+              <div id="adprivacy-row" class="srow" hidden><span class="sico" data-i="shield" aria-hidden="true"></span><span class="slabel">Ad privacy choices</span><button class="btn" id="adprivacy" type="button">Open</button></div>
+              <div class="chips" id="save-note" role="group" aria-label="Progress is saved on this device only."></div>
+              <button class="btn danger" id="wipe" type="button"></button>
               <div class="legal">
-                <button class="btn" id="privacy" type="button">Privacy policy</button>
+                <button class="btn" id="privacy" type="button"></button>
                 <span id="version"></span>
               </div>
             </div>
