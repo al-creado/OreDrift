@@ -45,6 +45,15 @@ export function fmt(n) {
 export const fmtOre = (n) => (n < 1000 ? String(Math.floor(n)) : fmt(n));
 
 /** A fraction as a percent (0.5 -> "50%"), abbreviated like ore amounts once it passes 1,000% ("15.4K%"). */
+/** A time in as few characters as possible, for a ring: 2h59m, 1h, 10m, 59s. Minutes round up. */
+export function fmtShort(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  if (sec < 60) return sec + 's';
+  let h = Math.floor(sec / 3600), m = Math.ceil((sec - h * 3600) / 60);
+  if (m === 60) { h++; m = 0; }
+  return h ? h + 'h' + (m ? m + 'm' : '') : m + 'm';
+}
+
 export function fmtPct(x, digits = 1) {
   const p = x * 100;
   return (p < 999.5 ? String(Number(Math.max(0, p).toFixed(digits))) : fmt(p)) + '%';

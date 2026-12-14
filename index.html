@@ -43,20 +43,23 @@
             </article>
           </div>
           <div class="in pod-wrap" id="xp-sect" hidden>
-            <article class="card up">
-              <div class="info"><h3 class="name">Expeditions</h3><p class="desc" id="xp-note"></p><p class="meta" id="xp-meta"></p></div>
+            <article class="vcard">
+              <div class="ring" id="xp-ring" style="--p:0"><span id="xp-ringico"></span><span class="t" id="xp-ringt" hidden></span></div>
+              <div class="vbody"><h3 id="xp-name">Expeditions</h3><div class="chips" id="xp-chips" role="group"></div></div>
               <button class="buy" id="xp-btn" type="button"><span class="bn" id="xp-bn"></span><span class="bc" id="xp-bc"></span></button>
             </article>
           </div>
           <div class="in pod-wrap" id="rv-sect" hidden>
-            <article class="card up">
-              <div class="info">
-                <h3 class="name">SIPHON</h3>
-                <p class="desc" id="rv-note"></p>
-                <div class="track"><div class="fill" id="rv-fill"></div></div>
-                <p class="meta" id="rv-meta"></p>
+            <article class="vcard">
+              <div class="ring plain" id="rv-ico" aria-hidden="true"></div>
+              <div class="vbody">
+                <h3>SIPHON<button class="qbtn" id="rv-help-btn" type="button" aria-label="What is SIPHON?" aria-expanded="false"></button></h3>
+                <div class="meter" role="img" id="rv-meter" aria-label="SIPHON's share of this belt"><i class="prev" id="rv-prev"></i><i class="fill" id="rv-fill"></i></div>
+                <div class="ticks" aria-hidden="true"><span>0</span><span>10%</span><span>20%</span><span>30%</span></div>
+                <div class="chips rvchips"><span id="rv-chip"></span></div>
               </div>
               <button class="buy" id="rv-btn" type="button"><span class="bn" id="rv-bn"></span><span class="bc" id="rv-bc"></span></button>
+              <p class="vhelp" id="rv-help" hidden>SIPHON (Stellar Industrial Processing &amp; Harvesting Operations Network) is a rival company that takes a share of your belt and trims your output. Send contested expeditions, or pay to push it back.</p>
             </article>
           </div>
           <div class="in list" id="fleet"></div>

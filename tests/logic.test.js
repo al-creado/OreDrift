@@ -1817,6 +1817,26 @@ describe('SIPHON security pricing', () => {
   });
 });
 
+describe('fmtShort', () => {
+  it('writes a time as tight as a ring can hold', () => {
+    expect(L.fmtShort(10740)).toBe('2h59m');
+    expect(L.fmtShort(3600)).toBe('1h');
+    expect(L.fmtShort(8 * 3600)).toBe('8h');
+    expect(L.fmtShort(3601)).toBe('1h1m');
+    expect(L.fmtShort(5400)).toBe('1h30m');
+    expect(L.fmtShort(600)).toBe('10m');
+    expect(L.fmtShort(61)).toBe('2m');
+    expect(L.fmtShort(59)).toBe('59s');
+    expect(L.fmtShort(1)).toBe('1s');
+  });
+
+  it('rolls a rounded-up minute into the hour and copes with nothing left', () => {
+    expect(L.fmtShort(3 * 3600 - 10)).toBe('3h');
+    expect(L.fmtShort(0)).toBe('0s');
+    expect(L.fmtShort(-5)).toBe('0s');
+  });
+});
+
 describe('expedition state', () => {
   it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
     const S = L.fresh(0);

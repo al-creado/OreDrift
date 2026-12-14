@@ -2,11 +2,12 @@
 import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS, TRIPS, TRIP_RISKY, RIVAL } from './data.js';
 import * as L from './logic.js';
 import { beltFor, skinRockColors } from './belts.js';
-import { icon } from './icons.js';
+import { icon, chip } from './icons.js';
 import policyHtml from '../docs/index.html?raw'; // the hosted privacy policy page: one file feeds the web page and this in-app copy
 
 const $ = (id) => document.getElementById(id);
 const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+const setHtml = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }; // only touches the DOM when the markup changed
 
 /**
  * h: { getState(), onBuy(gen, mode), onBuyUp(up), onClaimMission(i), onSwapMission(i), onClaimWeekly(i), onSwapWeekly(i), rewardsOpen(), onClaimChest(), onClaimSupply(),
@@ -210,6 +211,8 @@ export function createUI(h) {
     $('xp-bias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.bias = b.dataset.v; updateXpPanel(S()); }));
     $('xp-where').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.contested = b.dataset.v === 'contested'; updateXpPanel(S()); }));
     $('rv-btn').addEventListener('click', () => h.onHireSecurity());
+    $('rv-ico').innerHTML = icon('vortex', 28); $('rv-help-btn').innerHTML = icon('help', 16);
+    $('rv-help-btn').addEventListener('click', () => { const open = $('rv-help').hidden; $('rv-help').hidden = !open; $('rv-help-btn').setAttribute('aria-expanded', String(open)); });
     $('xp-go').addEventListener('click', () => { if (h.onStartTrip({ ...xpPick })) closeXp(); });
     $('xp-close').addEventListener('click', closeXp);
     $('xp-btn').addEventListener('click', () => {
@@ -256,31 +259,48 @@ export function createUI(h) {
     const sect = $('rv-sect'), on = L.rivalActive(s);
     sect.hidden = !on;
     if (!on) return;
-    const share = s.rival.share, cost = L.securityCost(s), cut = Math.min(share, RIVAL.securityCut);
-    setText($('rv-note'), share >= 0.005
-      ? 'SIPHON holds ' + L.fmtPct(share, 0) + ' of this belt. Your output ' + '-' + L.fmtPct(1 - L.rivalMult(s), 1) + '.'
-      : 'SIPHON has no claim on this belt yet.');
+    const share = s.rival.share, cost = L.securityCost(s), cut = Math.min(share, RIVAL.securityCut), loss = 1 - L.rivalMult(s);
+    setHtml($('rv-chip'), loss >= 0.0005 ? chip('ore', '-' + L.fmtPct(loss, 1)) : '');
+    $('rv-meter').setAttribute('aria-label', "SIPHON's share of this belt: " + L.fmtPct(share, share >= 0.01 ? 0 : 1));
     setFill($('rv-fill'), share / RIVAL.max * 100);
-    setText($('rv-meta'), 'Send a contested trip, or hire security (about ' + L.fmt(cost) + ' t) to push them back ' + (cut >= 0.005 ? L.fmtPct(cut, cut >= 0.01 ? 0 : 1) : 'a little') + '.\n' + RIVAL.name + ': ' + RIVAL.fullName + '.');
-    setBtn({ btn: $('rv-btn'), bn: $('rv-bn'), bc: $('rv-bc') }, share > 0 && s.ore >= cost, 'Hire security', L.fmt(cost));
+    const prev = $('rv-prev'), pl = (share - cut) / RIVAL.max * 100, pw = cut / RIVAL.max * 100; // a faint stripe: where the share would fall to
+    if (prev.style.left !== pl + '%') prev.style.left = pl + '%';
+    if (prev.style.width !== pw + '%') prev.style.width = pw + '%';
+    const cutText = cut >= 0.005 ? '-' + L.fmtPct(cut, cut >= 0.01 ? 0 : 1) : '-<1%';
+    const can = share > 0 && s.ore >= cost, btn = $('rv-btn');
+    setHtml($('rv-bn'), icon('shield', 14) + cutText);
+    setHtml($('rv-bc'), icon('ore', 14) + L.fmt(cost));
+    btn.disabled = !can; btn.classList.toggle('can', can);
+    btn.setAttribute('aria-label', 'Hire security: cuts SIPHON\'s claim by ' + cutText.slice(1) + ', costs ' + L.fmt(cost) + ' ore');
   }
   function updateXp(s, now) {
     const sect = $('xp-sect'), open = L.expeditionsUnlocked(s);
     sect.hidden = !open;
     if (!open) return;
-    const st = L.tripState(s, now), c = { btn: $('xp-btn'), bn: $('xp-bn'), bc: $('xp-bc') };
+    const st = L.tripState(s, now), c = { btn: $('xp-btn'), bn: $('xp-bn'), bc: $('xp-bc') }, ring = $('xp-ring');
+    let name, chips = '', label, p = 0, full = false, timer = '', ico = 'fleet';
     if (st.phase === 'idle') {
-      setText($('xp-note'), 'No crew out. Send a trip for ore and research data.');
-      setBtn(c, true, 'Plan trip', '');
+      name = 'Expeditions'; chips = chip('data', String(s.data)); label = 'Research data ' + s.data;
+      setBtn(c, true, 'Plan', '');
     } else if (st.phase === 'away') {
-      setText($('xp-note'), st.trip.name + (st.risky ? ', risky' : '') + (st.contested ? ', contested' : '') + '. Crew away.');
+      name = st.trip.name; p = (1 - st.msLeft / (st.trip.hours * 3600 * 1000)) * 100; timer = L.fmtShort(st.msLeft / 1000);
+      chips = (st.risky ? chip('die', '', 'dim') : '') + (st.contested ? chip('vortex', '', 'dim') : '') + chip('data', String(s.data));
+      label = st.trip.name + (st.risky ? ', risky' : '') + (st.contested ? ', contested' : '') + ', back in ' + timer + '. Research data ' + s.data;
       setBtn(c, false, 'Away', '');
+    } else if (st.lost) {
+      name = 'Empty-handed'; p = 100; ico = 'crate'; chips = chip('die', 'lost', 'dim'); label = st.trip.name + ': the crew came back empty-handed';
+      setBtn(c, true, 'Collect', '');
     } else {
-      const r = st.lost ? null : L.tripReward(s, st.trip, st.risky, s.expedition.bias, st.contested);
-      setText($('xp-note'), st.trip.name + ' is back!');
-      setBtn(c, true, 'Collect', r ? '+' + L.fmt(r.ore) : '');
+      const r = L.tripReward(s, st.trip, st.risky, s.expedition.bias, st.contested);
+      name = 'Back!'; p = 100; full = true; ico = 'crate'; chips = chip('ore', '+' + L.fmt(r.ore)) + chip('data', '+' + r.data);
+      label = st.trip.name + ' is back: ' + L.fmt(r.ore) + ' ore and ' + r.data + ' research data';
+      setBtn(c, true, 'Collect', '');
     }
-    setText($('xp-meta'), st.phase === 'away' ? 'Back in ' + L.fmtDur(Math.ceil(st.msLeft / 1000)) + '\nResearch data ' + s.data : 'Research data ' + s.data);
+    setText($('xp-name'), name);
+    setHtml($('xp-chips'), chips); $('xp-chips').setAttribute('aria-label', label);
+    ring.style.setProperty('--p', p.toFixed(1)); ring.classList.toggle('full', full);
+    $('xp-ringt').hidden = !timer; setText($('xp-ringt'), timer);
+    $('xp-ringico').hidden = !!timer; setHtml($('xp-ringico'), timer ? '' : icon(ico, 26));
     if (!$('xp-panel').hidden) updateXpPanel(s);
   }
 
