@@ -1590,6 +1590,14 @@ describe('number formatting', () => {
   });
 });
 
+describe('SIPHON state', () => {
+  it('fresh state has rival share 0 and siphonCuts 0', () => {
+    const S = L.fresh(0);
+    expect(S.rival).toEqual({ share: 0 });
+    expect(S.stats.siphonCuts).toBe(0);
+  });
+});
+
 describe('expedition state', () => {
   it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
     const S = L.fresh(0);
@@ -2107,7 +2115,7 @@ describe('save-shape defaults', () => {
 
   it('fresh state has the documented fields', () => {
     const S = L.fresh(42);
-    expect(Object.keys(S).sort()).toEqual(['ach', 'allTime', 'data', 'expedition', 'daily', 'frenzyUntil', 'gifts', 'haptics', 'last', 'lastSupply', 'owned',
+    expect(Object.keys(S).sort()).toEqual(['ach', 'allTime', 'data', 'expedition', 'rival', 'daily', 'frenzyUntil', 'gifts', 'haptics', 'last', 'lastSupply', 'owned',
       'granted', 'iap', 'journalSeen', 'music', 'notify', 'podReadyAt', 'points', 'power', 'ore', 'runs', 'skins', 'look', 'spent', 'tutorial', 'sound', 'stats', 'streak', 'taps', 'total', 'ups', 'weekly'].sort());
     expect(S.last).toBe(42);
     expect(S.sound).toBe(true);

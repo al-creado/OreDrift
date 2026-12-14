@@ -25,7 +25,7 @@ describe('parseSave', () => {
     expect(S.ups).toEqual({ bits: true });
     expect(S.ach).toEqual({ t1: true });
     expect(S.gifts).toEqual({ t1: 250 });
-    expect(S.stats).toEqual({ comets: 3, missions: 4, best: 5, ships: 2, drops: 6, chests: 1, capped: 1, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
+    expect(S.stats).toEqual({ comets: 3, missions: 4, best: 5, ships: 2, drops: 6, chests: 1, capped: 1, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0, siphonCuts: 0 });
     expect(S.daily.missions).toHaveLength(3);
     expect(S.daily.chest).toBe(true);
     expect(parse(serializeState(S, NOW))).toEqual({ ...S, last: NOW });
@@ -160,7 +160,7 @@ describe('parseSave', () => {
     expect(S.owned).toEqual({});
     expect(S.ups).toEqual({});
     expect(S.ach).toEqual({});
-    expect(S.stats).toEqual({ comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
+    expect(S.stats).toEqual({ comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0, siphonCuts: 0 });
     expect(S.daily).toBeNull();
   });
 
@@ -200,7 +200,7 @@ describe('parseSave', () => {
 
   it('an older save without the newer stats gets zeros, and ships never exceed flyers caught', () => {
     const old = parse({ ...goodSave(), stats: { comets: 7, missions: 2, best: 3 } });
-    expect(old.stats).toEqual({ comets: 7, missions: 2, best: 3, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 });
+    expect(old.stats).toEqual({ comets: 7, missions: 2, best: 3, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0, siphonCuts: 0 });
     expect(parse({ ...goodSave(), stats: { comets: 3, ships: 50 } }).stats.ships).toBe(3);
     expect(parse({ ...goodSave(), stats: { comets: 3, ships: -4, drops: 'x', chests: NaN } }).stats).toMatchObject({ ships: 0, drops: 0, chests: 0 });
   });
@@ -244,7 +244,7 @@ describe('parseSave', () => {
 });
 
 describe('expedition save fields', () => {
-  const trip = { trip: 'sweep', risky: true, bias: 'ore', startedAt: NOW - 1000, endsAt: NOW + 3_600_000, lost: true };
+  const trip = { trip: 'sweep', risky: true, bias: 'ore', startedAt: NOW - 1000, endsAt: NOW + 3_600_000, lost: true, contested: false };
 
   it('a save with no expedition fields loads idle with 0 data', () => {
     const S = parse(goodSave());
@@ -281,5 +281,35 @@ describe('expedition save fields', () => {
     expect(parse({ ...goodSave(), data: -5 }).data).toBe(0);
     expect(parse({ ...goodSave(), data: 7.9 }).data).toBe(7);
     expect(parse({ ...goodSave(), data: 'x' }).data).toBe(0);
+  });
+});
+
+describe('SIPHON save fields', () => {
+  it('an old save loads with rival share 0', () => {
+    expect(parse(goodSave()).rival).toEqual({ share: 0 });
+  });
+
+  it('rival share is clamped to 0..0.30 and bad values become 0', () => {
+    const share = (v) => parse({ ...goodSave(), rival: { share: v } }).rival.share;
+    expect(share(0.14)).toBe(0.14);
+    expect(share(-1)).toBe(0);
+    expect(share(0.9)).toBe(0.3);
+    for (const bad of [NaN, 'x', null, undefined, {}]) expect(share(bad)).toBe(0);
+    expect(parse({ ...goodSave(), rival: 5 }).rival).toEqual({ share: 0 });
+    expect(parse({ ...goodSave(), rival: null }).rival).toEqual({ share: 0 });
+  });
+
+  it('the rival share survives a round trip', () => {
+    const S = fresh(NOW); S.rival.share = 0.21; S.stats.siphonCuts = 4;
+    const back = parse(serializeState(S, NOW));
+    expect(back.rival.share).toBeCloseTo(0.21, 10);
+    expect(back.stats.siphonCuts).toBe(4);
+  });
+
+  it('an expedition keeps its contested flag, and a missing flag means false', () => {
+    const base = { trip: 'sweep', risky: false, bias: 'balanced', startedAt: NOW - 1000, endsAt: NOW + 3_600_000, lost: false };
+    expect(parse({ ...goodSave(), expedition: { ...base, contested: true } }).expedition.contested).toBe(true);
+    expect(parse({ ...goodSave(), expedition: base }).expedition.contested).toBe(false);
+    expect(parse({ ...goodSave(), expedition: { ...base, contested: 'yes' } }).expedition.contested).toBe(false);
   });
 });

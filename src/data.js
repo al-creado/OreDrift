@@ -356,3 +356,13 @@ export const TRIP_RISKY = { mult: 1.6, loseChance: 0.3 };
 export const TRIP_BIAS = { ore: { ore: 1.25, data: 0.5 }, balanced: { ore: 1, data: 1 }, data: { ore: 0.5, data: 1.5 } };
 /** Until the first relocation these vessels and upgrades (cost at least upCost) cannot be bought. */
 export const FIRST_BELT = { vessels: ['foundry', 'collector'], upCost: 600000 };
+
+/* ---------- SIPHON, the rival company ---------- */
+/** SIPHON claims a share of the belt (0 to max). Output and taps are cut by share / lossDiv, so at most about 10%. */
+export const RIVAL = {
+  name: 'SIPHON', fullName: 'Stellar Industrial Processing & Harvesting Operations Network',
+  max: 0.30, lossDiv: 3,
+  growth: 0.01 / 600, // share per second of active play: one point every ten minutes
+  securityMinutes: 15, securityFloor: 300, securityCut: 0.05, // hire security: ore (minutes of output, at least the floor) for a cut
+  contestedPay: 0.75, contestedCut: { safe: 0.06, risky: 0.10 }, // a contested trip pays less but pushes SIPHON back
+};

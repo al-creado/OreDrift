@@ -60,7 +60,8 @@ export function fresh(now = 0) {
   return {
     ore: 0, total: 0, allTime: 0, taps: 0, points: 0, power: 0, runs: 0, // points: survey points (exactly 1 per relocation, spent on skins). power: survey bonus steps, each +10% output
     owned: {}, ups: {}, last: now, sound: true, music: true, haptics: true, ach: {},
-    stats: { comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0 },
+    stats: { comets: 0, missions: 0, best: 0, ships: 0, drops: 0, chests: 0, capped: 0, night: 0, bare: 0, bestRun: 0, overdrive: 0, played: 0, peak: 0, ducks: 0, retro: 0, trips: 0, tripsLost: 0, siphonCuts: 0 },
+    rival: { share: 0 }, // SIPHON's share of the belt, 0 to RIVAL.max
     expedition: null, data: 0, // the trip that is out (or back, waiting to be collected), and research data collected from trips
     streak: 0, lastSupply: '', daily: null, weekly: null, frenzyUntil: 0, notify: false, podReadyAt: 0,
     iap: { removeAds: false, starter: false, boost: false }, granted: [], journalSeen: 0,
