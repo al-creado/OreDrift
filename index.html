@@ -13,7 +13,7 @@
       <header class="hud"><div class="in">
         <div class="label">Ore in hold</div>
         <div class="ore-row"><span class="ore" id="ore">0</span><span class="unit" title="tonnes">t</span></div>
-        <div class="rates"><span id="rate">+0 t/s</span><span id="tapv">tap +1</span><span class="pill" id="bonus" hidden title="Survey bonus, commendations and shop boost"></span><span class="pill hot" id="frenzy" hidden></span><span class="pill" id="evpill" hidden></span><span class="pill hot" id="retropill" hidden></span></div>
+        <div class="rates"><span id="rate">+0 t/s</span><span id="tapv">tap +1</span><span class="pill" id="bonus" hidden title="Survey bonus, commendations and shop boost"></span><span class="pill" id="rivalpill" hidden title="SIPHON has claimed part of this belt"></span><span class="pill hot" id="frenzy" hidden></span><span class="pill" id="evpill" hidden></span><span class="pill hot" id="retropill" hidden></span></div>
       </div></header>
 
       <section class="stage">
@@ -46,6 +46,17 @@
             <article class="card up">
               <div class="info"><h3 class="name">Expeditions</h3><p class="desc" id="xp-note"></p><p class="meta" id="xp-meta"></p></div>
               <button class="buy" id="xp-btn" type="button"><span class="bn" id="xp-bn"></span><span class="bc" id="xp-bc"></span></button>
+            </article>
+          </div>
+          <div class="in pod-wrap" id="rv-sect" hidden>
+            <article class="card up">
+              <div class="info">
+                <h3 class="name">SIPHON</h3>
+                <p class="desc" id="rv-note"></p>
+                <div class="track"><div class="fill" id="rv-fill"></div></div>
+                <p class="meta" id="rv-meta"></p>
+              </div>
+              <button class="buy" id="rv-btn" type="button"><span class="bn" id="rv-bn"></span><span class="bc" id="rv-bc"></span></button>
             </article>
           </div>
           <div class="in list" id="fleet"></div>
@@ -126,6 +137,7 @@
                 <dt>Relocations</dt><dd id="st-runs">0</dd>
                 <dt id="st-trips-k" hidden>Expeditions</dt><dd id="st-trips" hidden>0</dd>
                 <dt id="st-data-k" hidden>Research data</dt><dd id="st-data" hidden>0</dd>
+                <dt id="st-cuts-k" hidden>Pushed SIPHON back</dt><dd id="st-cuts" hidden>0</dd>
                 <dt>Time played</dt><dd id="st-played">0 m</dd>
                 <dt>Highest output</dt><dd id="st-peak">0 t/s</dd>
                 <dt>Comets and ships caught</dt><dd id="st-comets">0</dd>
@@ -210,6 +222,12 @@
       <div class="jbody">
         <p class="note" style="margin-top:0">Send the crew out for ore and research data. Research arrives in a later update.</p>
         <div class="row"><span class="label">Research data</span><span class="pts" id="xp-data">0</span></div>
+        <h3 class="grp">Where to?</h3>
+        <div class="seg xpseg" id="xp-where" role="group" aria-label="Where to">
+          <button type="button" data-v="open" aria-pressed="true">Open space</button>
+          <button type="button" data-v="contested" aria-pressed="false">Contested sector</button>
+        </div>
+        <p class="note" id="xp-wherenote"></p>
         <h3 class="grp">1. Pick a trip</h3>
         <div class="list" id="xp-trips"></div>
         <h3 class="grp">2. Safe or risky</h3>

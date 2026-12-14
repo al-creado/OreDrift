@@ -1,5 +1,5 @@
 /* DOM building and updating: HUD, tabs, cards, goals, toasts. Reads state, never changes rules. */
-import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS, TRIPS, TRIP_RISKY } from './data.js';
+import { GENS, UPS, ACHS, MILESTONES, FRENZY_MULT, PRODUCTS, ACH_GROUPS, TIER_NAMES, RANKS, JOURNAL, SKINS, SKIN_SLOTS, TRIPS, TRIP_RISKY, RIVAL } from './data.js';
 import * as L from './logic.js';
 import { beltFor, skinRockColors } from './belts.js';
 import { icon } from './icons.js';
@@ -12,7 +12,7 @@ const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
  * h: { getState(), onBuy(gen, mode), onBuyUp(up), onClaimMission(i), onSwapMission(i), onClaimWeekly(i), onSwapWeekly(i), rewardsOpen(), onClaimChest(), onClaimSupply(),
  *      onRelocate(), onWipe(), onToggleSound(), onToggleMusic(), onToggleNotify?(), version?,
  *      podInfo(now) -> null | { reward, waitMs, free }, onWatchPod(), onOpenAdPrivacy?(),
- *      priceOf(id), onBuyProduct(product), onRestore(), isBusy(), onOpenJournal(), onStartTrip({ trip, risky, bias }), onCollectTrip() }
+ *      priceOf(id), onBuyProduct(product), onRestore(), isBusy(), onOpenJournal(), onStartTrip({ trip, risky, bias, contested }), onCollectTrip(), onHireSecurity() }
  */
 export function createUI(h) {
   let buyMode = 1;
@@ -194,7 +194,7 @@ export function createUI(h) {
   const closeOverlay = () => closeTutorial() || closePolicy() || closeWelcome() || closeXp() || closeJournal();
 
   /* ---------- expeditions: a card on the Fleet tab and a panel to plan a trip ---------- */
-  const xpPick = { trip: 'sweep', risky: false, bias: 'balanced' };
+  const xpPick = { trip: 'sweep', risky: false, bias: 'balanced', contested: false };
   const xpTripEls = {};
   function buildXp() {
     const host = $('xp-trips'); host.textContent = '';
@@ -208,6 +208,8 @@ export function createUI(h) {
     });
     $('xp-risk').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.risky = b.dataset.v === 'risky'; updateXpPanel(S()); }));
     $('xp-bias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.bias = b.dataset.v; updateXpPanel(S()); }));
+    $('xp-where').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.contested = b.dataset.v === 'contested'; updateXpPanel(S()); }));
+    $('rv-btn').addEventListener('click', () => h.onHireSecurity());
     $('xp-go').addEventListener('click', () => { if (h.onStartTrip({ ...xpPick })) closeXp(); });
     $('xp-close').addEventListener('click', closeXp);
     $('xp-btn').addEventListener('click', () => {
@@ -230,13 +232,18 @@ export function createUI(h) {
   function updateXpPanel(s) {
     const away = !!s.expedition;
     TRIPS.forEach((t) => {
-      const c = xpTripEls[t.id], r = L.tripReward(s, t, xpPick.risky, xpPick.bias), on = xpPick.trip === t.id;
+      const c = xpTripEls[t.id], r = L.tripReward(s, t, xpPick.risky, xpPick.bias, xpPick.contested), on = xpPick.trip === t.id;
       setText(c.desc, t.hours + ' h · about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data');
       c.root.classList.toggle('picked', on); c.btn.classList.toggle('can', on); setText(c.bn, on ? 'Picked' : 'Pick');
     });
     $('xp-risk').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'risky') === xpPick.risky)));
     $('xp-bias').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === xpPick.bias)));
-    const trip = L.tripById(xpPick.trip), r = L.tripReward(s, trip, xpPick.risky, xpPick.bias), pctLoss = Math.round(TRIP_RISKY.loseChance * 100);
+    $('xp-where').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'contested') === xpPick.contested)));
+    const cutPts = (xpPick.risky ? RIVAL.contestedCut.risky : RIVAL.contestedCut.safe) * 100;
+    setText($('xp-wherenote'), xpPick.contested
+      ? 'Contested sector: about ' + Math.round(RIVAL.contestedPay * 100) + '% of the reward, and SIPHON\'s claim falls ' + cutPts + ' points if the crew returns.'
+      : 'Open space: the full reward, and SIPHON is left alone.');
+    const trip = L.tripById(xpPick.trip), r = L.tripReward(s, trip, xpPick.risky, xpPick.bias, xpPick.contested), pctLoss = Math.round(TRIP_RISKY.loseChance * 100);
     setText($('xp-data'), String(s.data));
     setText($('xp-risknote'), xpPick.risky
       ? 'Risky: ' + pctLoss + '% chance the crew returns empty-handed. Nothing you own is ever lost.'
@@ -244,6 +251,18 @@ export function createUI(h) {
     setText($('xp-eta'), trip.hours + ' h');
     setText($('xp-sum'), (xpPick.risky ? 'Risky ' : 'Safe ') + trip.name.toLowerCase() + ': about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data' + (xpPick.risky ? ', or nothing (' + pctLoss + '%).' : '.'));
     const go = $('xp-go'); go.disabled = away; setText(go, away ? 'A trip is already out' : 'Send expedition');
+  }
+  function updateRival(s) {
+    const sect = $('rv-sect'), on = L.rivalActive(s);
+    sect.hidden = !on;
+    if (!on) return;
+    const share = s.rival.share, cost = L.securityCost(s), cut = Math.min(share, RIVAL.securityCut);
+    setText($('rv-note'), share > 0
+      ? 'SIPHON holds ' + L.fmtPct(share, 0) + ' of this belt. Your output ' + '-' + L.fmtPct(1 - L.rivalMult(s), 1) + '.'
+      : 'SIPHON has no claim on this belt yet.');
+    setFill($('rv-fill'), share / RIVAL.max * 100);
+    setText($('rv-meta'), 'Send a contested trip, or hire security (about ' + L.fmt(cost) + ' t) to push them back ' + Math.round(RIVAL.securityCut * 100) + ' points.\n' + RIVAL.name + ': ' + RIVAL.fullName + '.');
+    setBtn({ btn: $('rv-btn'), bn: $('rv-bn'), bc: $('rv-bc') }, share > 0 && s.ore >= cost, 'Hire security', L.fmt(cost));
   }
   function updateXp(s, now) {
     const sect = $('xp-sect'), open = L.expeditionsUnlocked(s);
@@ -254,10 +273,10 @@ export function createUI(h) {
       setText($('xp-note'), 'No crew out. Send a trip for ore and research data.');
       setBtn(c, true, 'Plan trip', '');
     } else if (st.phase === 'away') {
-      setText($('xp-note'), st.trip.name + (st.risky ? ', risky' : '') + '. Crew away.');
+      setText($('xp-note'), st.trip.name + (st.risky ? ', risky' : '') + (st.contested ? ', contested' : '') + '. Crew away.');
       setBtn(c, false, 'Away', '');
     } else {
-      const r = st.lost ? null : L.tripReward(s, st.trip, st.risky, s.expedition.bias);
+      const r = st.lost ? null : L.tripReward(s, st.trip, st.risky, s.expedition.bias, st.contested);
       setText($('xp-note'), st.trip.name + ' is back!');
       setBtn(c, true, 'Collect', r ? '+' + L.fmt(r.ore) : '');
     }
@@ -419,8 +438,8 @@ export function createUI(h) {
     setText($('st-fleet'), String(L.fleetCount(s)));
     setText($('st-runs'), String(s.runs));
     const xp = L.expeditionsUnlocked(s); // stays out of the list until expeditions open
-    $('st-trips-k').hidden = $('st-trips').hidden = $('st-data-k').hidden = $('st-data').hidden = !xp;
-    setText($('st-trips'), String(s.stats.trips)); setText($('st-data'), String(s.data));
+    $('st-trips-k').hidden = $('st-trips').hidden = $('st-data-k').hidden = $('st-data').hidden = $('st-cuts-k').hidden = $('st-cuts').hidden = !xp;
+    setText($('st-trips'), String(s.stats.trips)); setText($('st-data'), String(s.data)); setText($('st-cuts'), String(s.stats.siphonCuts));
     $('st-duck-k').hidden = $('st-duck').hidden = !(s.stats.ducks > 0); // stays secret until the first duck
     setText($('st-duck'), String(s.stats.ducks || 0));
     setText($('st-comets'), String(s.stats.comets)); setText($('st-missions'), String(s.stats.missions));
@@ -779,12 +798,14 @@ export function createUI(h) {
     ep.hidden = !evNow; if (evNow) { setText(ep, evNow.name); ep.title = evNow.desc; }
     const b = $('bonus'), bx = L.surveyMult(s) * L.achMult(s) * L.iapMult(s) - 1;
     if (bx >= 0.005) { b.hidden = false; setText(b, '+' + L.fmtPct(bx, 0) + ' bonus'); } else b.hidden = true;
+    const rl2 = 1 - L.rivalMult(s), rpill = $('rivalpill'); // SIPHON's cut, shown only while it takes something
+    if (rl2 >= 0.0005) { rpill.hidden = false; setText(rpill, 'SIPHON -' + L.fmtPct(rl2, 1)); } else rpill.hidden = true;
     const rl = h.retroLeft ? h.retroLeft() : 0, rp = $('retropill'); // 8-bit mode countdown
     if (rl > 0) { rp.hidden = false; setText(rp, '8-BIT ' + Math.ceil(rl / 1000) + ' s'); } else rp.hidden = true;
     const fz = $('frenzy');
     if (L.frenzyOn(s, now)) { fz.hidden = false; setText(fz, '×' + FRENZY_MULT + ' for ' + Math.ceil(L.frenzyLeft(s, now)) + 's'); } else fz.hidden = true;
     updateOre(s);
-    updateFleet(s); updatePod(s, date); updateXp(s, now); updateUps(s);
+    updateFleet(s); updatePod(s, date); updateXp(s, now); updateRival(s); updateUps(s);
     if (activeTab === 'goals') updateGoals(s, date);
     if (activeTab === 'shop') updateShop(s);
     updateBelt(s); updateCaptain(s);
