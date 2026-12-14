@@ -349,7 +349,7 @@ export function createUI(h) {
         } else {
           ring.classList.remove('plain'); ring.classList.toggle('full', r.maxed);
           ring.style.setProperty('--p', r.progress.toFixed(1));
-          setHtml(c.rn, '<b>' + r.n + '</b>' + (r.maxed ? '' : '<small>/' + r.next + '</small>'));
+          setHtml(c.rn, '<b class="d' + Math.min(4, String(r.n).length) + '">' + r.n + '</b>' + (r.maxed ? '' : '<small>/' + r.next + '</small>'));
           const fresh = r.n === 0; // the one-line description is only for a vessel you have not met yet
           c.flav.hidden = !fresh; setText(c.flav, fresh ? g.desc : '');
           setHtml(c.chips, fresh ? chip('bolt', L.fmt(each) + '/s each', 'dim') : chip('bolt', L.fmt(total) + '/s') + (r.maxed ? chip('star', 'maxed', 'dim') : ''));
