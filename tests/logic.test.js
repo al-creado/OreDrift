@@ -1817,6 +1817,29 @@ describe('SIPHON security pricing', () => {
   });
 });
 
+describe('vesselRing', () => {
+  const ring = (n) => { const S = L.fresh(0); if (n) S.owned = { drone: n }; return L.vesselRing(S, GENS[0]); };
+
+  it('counts toward the first doubling from zero', () => {
+    expect(ring(0)).toEqual({ n: 0, prev: 0, next: 10, progress: 0, maxed: false });
+    expect(ring(5)).toEqual({ n: 5, prev: 0, next: 10, progress: 50, maxed: false });
+    expect(ring(9)).toEqual({ n: 9, prev: 0, next: 10, progress: 90, maxed: false });
+  });
+
+  it('restarts at each milestone', () => {
+    expect(ring(10)).toEqual({ n: 10, prev: 10, next: 25, progress: 0, maxed: false });
+    expect(ring(24).progress).toBeCloseTo((14 / 15) * 100, 10);
+    expect(ring(25)).toMatchObject({ prev: 25, next: 50, progress: 0 });
+    expect(ring(199)).toMatchObject({ prev: 150, next: 200, maxed: false });
+    expect(ring(199).progress).toBeCloseTo(98, 10);
+  });
+
+  it('is full and maxed from the last doubling on, however many you own', () => {
+    expect(ring(200)).toEqual({ n: 200, prev: 200, next: null, progress: 100, maxed: true });
+    expect(ring(1000)).toMatchObject({ n: 1000, next: null, progress: 100, maxed: true });
+  });
+});
+
 describe('fmtShort', () => {
   it('writes a time as tight as a ring can hold', () => {
     expect(L.fmtShort(10740)).toBe('2h59m');

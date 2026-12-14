@@ -82,6 +82,15 @@ export function fresh(now = 0) {
 
 export const own = (S, id) => S.owned[id] || 0;
 
+/** Where a vessel stands on its way to the next output doubling: { n, prev, next, progress (0..100), maxed }. */
+export function vesselRing(S, g) {
+  const n = own(S, g.id);
+  let prev = 0;
+  for (const k of MILESTONES) if (n >= k) prev = k;
+  const next = MILESTONES.find((k) => k > n) || null;
+  return { n, prev, next, progress: next === null ? 100 : ((n - prev) / (next - prev)) * 100, maxed: next === null };
+}
+
 /* ---------- output ---------- */
 export function milestoneMult(n) {
   let m = 1;
