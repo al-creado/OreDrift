@@ -459,3 +459,9 @@ html.retro .mrow .mact .buy, html.retro .mrow .mact .qb { width: 100%; }
 #ach-claim { transition: box-shadow .6s; }
 @container goals (max-width: 21rem) { .achgrid { grid-template-columns: minmax(0, 1fr); } }
 html.retro .achgrid { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- review fixes: tap a commendation to read its goal; the retro Swap button ---------- */
+button.atop { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ahelp { margin-left: auto; align-self: start; color: var(--muted); line-height: 0; }
+.agoal { margin: 0; font-size: .8rem; line-height: 1.35; color: var(--muted); }
+html.retro .mrow .mact .qb { border-radius: 0; }

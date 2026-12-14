@@ -615,8 +615,10 @@ export function createUI(h) {
         const g = document.createElement('h3'); g.className = 'grp'; g.textContent = chain.group; host.appendChild(g);
       }
       const el = document.createElement('article'); el.className = 'at';
-      el.innerHTML = '<div class="atop"><span class="med" aria-hidden="true"></span><div class="abody"><h3 class="atitle"></h3><span class="atags"></span></div></div><div class="mbar" aria-hidden="true"><i></i></div><div class="mnums"><span class="tiernum"></span><span class="pips" aria-hidden="true"></span></div><button class="cchip" type="button" hidden></button><span class="sr"></span>';
+      el.innerHTML = '<button class="atop" type="button" aria-expanded="false"><span class="med" aria-hidden="true"></span><span class="abody"><h3 class="atitle"></h3><span class="atags"></span></span><span class="ahelp" aria-hidden="true">' + icon('help', 16) + '</span></button><p class="agoal" hidden></p><div class="mbar" aria-hidden="true"><i></i></div><div class="mnums"><span class="tiernum"></span><span class="pips" aria-hidden="true"></span></div><button class="cchip" type="button" hidden></button><span class="sr"></span>';
       el.querySelector('.atitle').textContent = chain.title;
+      const top = el.querySelector('.atop'), goal = el.querySelector('.agoal');
+      top.addEventListener('click', () => { const open = goal.hidden; goal.hidden = !open; top.setAttribute('aria-expanded', String(open)); }); // tap the title to read what it asks for
       const btn = el.querySelector('.cchip');
       btn.addEventListener('click', () => {
         h.onClaimAch(chain.id);
@@ -627,7 +629,7 @@ export function createUI(h) {
         el.querySelector('.pips').appendChild(p); return p;
       });
       host.appendChild(el);
-      achEls.push({ chain, root: el, pips, med: el.querySelector('.med'), tags: el.querySelector('.atags'), tier: el.querySelector('.tiernum'), track: el.querySelector('.mbar'), fill: el.querySelector('.mbar i'), sr: el.querySelector('.sr'), btn });
+      achEls.push({ chain, root: el, pips, med: el.querySelector('.med'), tags: el.querySelector('.atags'), tier: el.querySelector('.tiernum'), track: el.querySelector('.mbar'), fill: el.querySelector('.mbar i'), sr: el.querySelector('.sr'), goal, btn });
     });
     achKey = achView + '|' + L.achCount(s);
   }
@@ -665,6 +667,7 @@ export function createUI(h) {
         said = e.chain.title + ', ' + TIER_NAMES[tier - 1] + ': ' + a.name + '. ' + a.desc + ' ' + L.fmt(v) + ' of ' + L.fmt(a.t) + '. Tier ' + (st.earnedCount + 1) + ' of ' + st.total + '. Reward: +' + pct(L.achBonus(a)) + ' output and about ' + L.fmt(L.achGiftAmount(s, a)) + ' ore.' + (earnedNames.length ? ' Earned: ' + earnedNames.join(', ') + '.' : '');
       }
       setText(e.sr, said); e.root.title = a.name + ': ' + (st.complete ? 'every tier earned' : a.desc);
+      setText(e.goal, st.complete ? a.name + ': every tier earned.' : a.name + ': ' + a.desc + ' Reward: +' + pct(L.achBonus(a)) + ' output and about ' + L.fmt(L.achGiftAmount(s, a)) + ' t.'); // shown when the title is tapped
     });
   }
   /** Marks commendations earned just now, so they carry a NEW pill (and the Goals tab a dot) until the player has seen them. */
