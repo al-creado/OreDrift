@@ -221,13 +221,14 @@ export function createScene(cv, hooks) {
     stepSiphon(rivalShips, dt, REDUCED);
     for (const r of rivalShips) {
       const dir = r.slot % 2 ? -1 : 1, sp = REDUCED ? 0 : (0.1 + 0.02 * (r.slot % 3)) * dir, ang = tClock * sp + r.slot * 1.05 + 0.5;
-      const rx = base * (1.08 + 0.06 * (r.slot % 3)), ry = rx * 0.62;
+      const rx = base * (1.08 + 0.06 * (r.slot % 3)), ry = rx * 0.85; // a rounder orbit than the player's ships, so they stay outside the rock
       let x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry, alpha = 1;
       if (!REDUCED) {
         const q = r.leaving ? r.leaveT / SIPHON_LEAVE_S : Math.max(0, 1 - r.age / SIPHON_ARRIVE_S), out = q * q * 2.6;
         alpha = 1 - q; x = cx + (x - cx) * (1 + out); y = cy + (y - cy) * (1 + out);
       }
-      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1, ex = cx + dx / l * base * 0.9, ey = cy + dy / l * base * 0.9;
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1, from = Math.min(base * 0.9, l - 4); // the beam always starts between the rock and the ship
+      const ex = cx + dx / l * from, ey = cy + dy / l * from;
       ctx.globalAlpha = alpha * 0.55; ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = ORE; ctx.globalAlpha = alpha;

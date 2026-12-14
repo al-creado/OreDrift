@@ -24,6 +24,20 @@ describe('siphonShipCount', () => {
   });
 });
 
+describe('siphonShipCount after repeated hires', () => {
+  it('drops one ship per hire from the cap, despite floating-point leftovers', () => {
+    let share = 0.3; const counts = [siphonShipCount(share)];
+    for (let i = 0; i < 6; i++) { share = Math.max(0, share - 0.05); counts.push(siphonShipCount(share)); }
+    expect(counts).toEqual([6, 5, 4, 3, 2, 1, 0]);
+  });
+
+  it('is not tipped by a leftover just above a threshold', () => {
+    expect(siphonShipCount(0.15000000000000002)).toBe(3);
+    expect(siphonShipCount(0.10000000000000002)).toBe(2);
+    expect(siphonShipCount(0.05000000000000002)).toBe(1);
+  });
+});
+
 describe('reconcileSiphon', () => {
   it('sends in ships for the free slots, once', () => {
     const ships = [];

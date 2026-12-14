@@ -11,7 +11,8 @@ export const SIPHON_LEAVE_S = 2.4; // seconds a ship takes to flee off screen
 /** How many ships SIPHON has out for a share: none below half a point, then one per 5 points, at most six. */
 export function siphonShipCount(share) {
   if (!(share >= 0.005)) return 0;
-  return Math.min(SIPHON_SLOTS, Math.max(1, Math.ceil((share / RIVAL.max) * SIPHON_SLOTS)));
+  // the small epsilon keeps a leftover like 0.15000000000000002 (after hiring security from the cap) from counting as the next step up
+  return Math.min(SIPHON_SLOTS, Math.max(1, Math.ceil((share / RIVAL.max) * SIPHON_SLOTS - 1e-9)));
 }
 
 /**
