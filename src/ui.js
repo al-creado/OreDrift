@@ -373,14 +373,14 @@ export function createUI(h) {
   }
 
   /* ---------- upgrades ---------- */
-  let upKey = '', upEls = {};
+  let upKey = '', upEls = {}, upNext = null; // upNext: the unknown-upgrade card's ring, which fills every tick as you mine
   const UPS_SHOWN = 6; // the cheapest few; the rest wait their turn so the list stays easy to scan
   function updateUps(s) {
     const ready = L.visibleUps(s), vis = ready.slice(0, UPS_SHOWN), waiting = ready.length - vis.length, installed = L.upCount(s), nx = L.nextUpgrade(s);
     const key = vis.map((u) => u.id).join(',') + '|' + installed + '|' + waiting + '|' + (nx ? nx.up.id : '') + '|' + s.runs;
     const host = $('ups');
     if (key !== upKey) {
-      upKey = key; upEls = {}; host.textContent = '';
+      upKey = key; upEls = {}; upNext = null; host.textContent = '';
       const FX_ICON = { tap: 'tap', fleet: 'bolt', link: 'link' };
       const card = (o) => { // the shared card: an icon tile or ring, a name, chips, and an optional button
         const el = document.createElement('article'); el.className = 'vcard' + (o.locked ? ' locked' : '');
@@ -407,7 +407,8 @@ export function createUI(h) {
         host.appendChild(w);
       }
       if (nx) { // a hint of what comes next, like the unknown vessel on the Fleet tab
-        host.appendChild(card({ locked: true, ringCls: '', p: Math.max(0, Math.min(100, s.total / nx.ore * 100)), ring: '<b>?</b>', name: 'Unknown upgrade', chips: chip('ore', L.fmt(nx.ore), 'dim') + chip('lock', 'this run', 'dim'), label: 'Unknown upgrade. Mine ' + L.fmt(nx.ore) + ' ore this run to reveal it.' }));
+        const el = card({ locked: true, ringCls: '', p: Math.max(0, Math.min(100, s.total / nx.ore * 100)), ring: '<b>?</b>', name: 'Unknown upgrade', chips: chip('ore', L.fmt(nx.ore), 'dim') + chip('lock', 'this run', 'dim'), label: 'Unknown upgrade. Mine ' + L.fmt(nx.ore) + ' ore this run to reveal it.' });
+        host.appendChild(el); upNext = { ring: el.querySelector('.ring'), ore: nx.ore };
       } else if (installed === UPS.length) {
         const w = document.createElement('div'); w.className = 'foot chips'; w.innerHTML = chip('star', 'all installed') + chip('belt', 'relocate', 'dim');
         w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Everything is installed. Relocate on the Belt tab to start a stronger run.');
@@ -416,6 +417,10 @@ export function createUI(h) {
       const f = document.createElement('div'); f.className = 'foot chips'; f.innerHTML = chip('ups', installed + '/' + UPS.length, 'dim');
       f.setAttribute('role', 'group'); f.setAttribute('aria-label', installed + ' installed, ' + (UPS.length - installed) + ' left');
       host.appendChild(f);
+    }
+    if (upNext) { // the arc follows what you have mined this run toward the reveal point
+      const p = Math.max(0, Math.min(100, s.total / upNext.ore * 100)).toFixed(1);
+      if (upNext.ring.__p !== p) { upNext.ring.__p = p; upNext.ring.style.setProperty('--p', p); }
     }
     vis.forEach((u) => {
       const b = upEls[u.id]; if (!b) return;
