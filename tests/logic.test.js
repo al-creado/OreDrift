@@ -1740,6 +1740,38 @@ describe('contested sector trips', () => {
   });
 });
 
+describe('SIPHON balance', () => {
+  const rich = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 60, laser: 50, tug: 40, barge: 30, refinery: 20, foundry: 15, collector: 10 }; return S; };
+
+  it('with no counter-moves the loss never passes 10%, however long you play', () => {
+    const S = rich();
+    for (let i = 0; i < 24 * 60; i++) L.growRival(S, 60); // a full day of live play
+    expect(S.rival.share).toBe(0.3);
+    expect(1 - L.rivalMult(S)).toBeCloseTo(0.1, 10);
+    expect(L.ops(S)).toBeGreaterThanOrEqual(L.ops({ ...S, rival: { share: 0 } }) * 0.9 - 1e-6);
+  });
+
+  it('an hour of play and one safe contested trip a day keeps the average loss under 3%', () => {
+    const S = rich(), HOUR = 3600 * 1000;
+    let total = 0, ticks = 0;
+    for (let day = 0; day < 14; day++) {
+      for (let i = 0; i < 60; i++) { L.growRival(S, 60); total += 1 - L.rivalMult(S); ticks++; }
+      L.startTrip(S, { trip: 'sweep', risky: false, bias: 'balanced', contested: true }, 0, 0.9);
+      L.collectTrip(S, 4 * HOUR);
+    }
+    expect(total / ticks).toBeLessThan(0.03);
+  });
+
+  it('hiring security twice costs about 30 minutes of output and cuts 10 points', () => {
+    const S = rich(); S.rival.share = 0.3; S.ore = 1e18;
+    const o = L.ops(S) , c1 = L.hireSecurity(S).cost, c2 = L.hireSecurity(S).cost;
+    expect(S.rival.share).toBeCloseTo(0.2, 10);
+    expect((c1 + c2) / (L.ops(S) * 60 * 30)).toBeGreaterThan(0.9);
+    expect((c1 + c2) / (L.ops(S) * 60 * 30)).toBeLessThan(1.1);
+    expect(o).toBeGreaterThan(0);
+  });
+});
+
 describe('expedition state', () => {
   it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
     const S = L.fresh(0);
