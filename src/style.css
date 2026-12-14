@@ -436,3 +436,26 @@ html.retro .mrow { grid-template-columns: 44px minmax(0, 1fr); }
 html.retro .mrow .mact { grid-column: 1 / -1; justify-items: stretch; }
 html.retro .mrow .mact .buy, html.retro .mrow .mact .qb { width: 100%; }
 #tab-goals .in { container: goals / inline-size; }
+
+/* ---------- Goals: commendations ---------- */
+#ach-head { flex-wrap: wrap; }
+.achgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.achgrid .grp, .achgrid .empty { grid-column: 1 / -1; }
+.at { display: grid; gap: 8px; align-content: start; padding: 10px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; transition: box-shadow .6s, border-color .6s; }
+.at.claim { border-color: var(--ore); }
+.at.done { border-color: var(--ore-deep); }
+.at.spot { border-color: var(--ore); box-shadow: 0 0 0 2px var(--ore), 0 0 18px rgba(242, 162, 78, .45); }
+.atop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.abody { min-width: 0; display: grid; gap: 4px; }
+.atitle { margin: 0; font: 700 .95rem/1.1 var(--f-display); letter-spacing: .05em; text-transform: uppercase; overflow-wrap: break-word; }
+.atags { display: flex; gap: 4px; flex-wrap: wrap; }
+.med { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c, var(--line)); color: var(--c, var(--muted)); }
+.med.t1 { --c: #d58a5a; } .med.t2 { --c: #c3cadb; } .med.t3 { --c: #f2c14e; } .med.t4 { --c: #8fe3ff; }
+.med.tc { --c: var(--ore); background: var(--ore); color: var(--ore-ink); }
+.at .mnums { justify-content: space-between; }
+.at .pips { margin-left: 0; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 36px; border-radius: 99px; background: var(--ore); color: var(--ore-ink); font: 700 .8rem/1 var(--f-mono); }
+.cchip[hidden] { display: none; }
+#ach-claim { transition: box-shadow .6s; }
+@container goals (max-width: 21rem) { .achgrid { grid-template-columns: minmax(0, 1fr); } }
+html.retro .achgrid { grid-template-columns: minmax(0, 1fr); }

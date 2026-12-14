@@ -570,6 +570,10 @@ export function createUI(h) {
     $('cache-ico').innerHTML = icon('crate', 20);
     $('supply-btn').addEventListener('click', () => h.onClaimSupply());
     $('ev-help-btn').innerHTML = icon('help', 16);
+    $('ach-help-btn').innerHTML = icon('help', 16);
+    $('ach-help-btn').addEventListener('click', () => { const open = $('achnote').hidden; $('achnote').hidden = !open; $('ach-help-btn').setAttribute('aria-expanded', String(open)); });
+    const seg = (v, ic, word) => { $('achseg').querySelector('[data-v="' + v + '"]').innerHTML = icon(ic, 20) + word; };
+    seg('type', 'grid', 'Type'); seg('next', 'next', 'Next'); seg('done', 'check', 'Earned');
     $('ev-help-btn').addEventListener('click', () => { const open = $('ev-desc').hidden; $('ev-desc').hidden = !open; $('ev-help-btn').setAttribute('aria-expanded', String(open)); });
     $('ach-claim').addEventListener('click', () => h.onClaimAch(null));
     $('cache-btn').addEventListener('click', () => h.onClaimChest());
@@ -610,27 +614,20 @@ export function createUI(h) {
         lastGroup = chain.group;
         const g = document.createElement('h3'); g.className = 'grp'; g.textContent = chain.group; host.appendChild(g);
       }
-      const el = document.createElement('article'); el.className = 'card ach';
-      el.innerHTML = '<div class="count"></div><div class="info"><h3 class="name"><span class="nm"></span><span class="tier"></span><span class="tier secret" hidden>Secret</span><span class="newpill" hidden>New</span></h3><p class="chainline"><span class="ctitle"></span><span class="pips"></span></p><p class="desc"></p><div class="track"><div class="fill"></div></div><p class="meta"></p><p class="earned"></p></div><button class="buy can" type="button" hidden><span class="bn">Claim</span><span class="bc"></span></button>';
-      el.querySelector('.ctitle').textContent = chain.title;
-      const btn = el.querySelector('.buy');
+      const el = document.createElement('article'); el.className = 'at';
+      el.innerHTML = '<div class="atop"><span class="med" aria-hidden="true"></span><div class="abody"><h3 class="atitle"></h3><span class="atags"></span></div></div><div class="mbar" aria-hidden="true"><i></i></div><div class="mnums"><span class="tiernum"></span><span class="pips" aria-hidden="true"></span></div><button class="cchip" type="button" hidden></button><span class="sr"></span>';
+      el.querySelector('.atitle').textContent = chain.title;
+      const btn = el.querySelector('.cchip');
       btn.addEventListener('click', () => {
         h.onClaimAch(chain.id);
         if (btn.hidden) $('achseg').querySelector('[aria-pressed="true"]').focus(); // the button is gone; keep focus in the section
       });
-      const pips = [...chain.steps.map((step) => {
-        const p = document.createElement('span'); p.className = 'pip t' + tierOf(step); p.title = step.name;
+      const pips = chain.steps.map((step) => {
+        const p = document.createElement('span'); p.className = 'pip t' + tierOf(step);
         el.querySelector('.pips').appendChild(p); return p;
-      })];
-      el.querySelector('.chainline').hidden = chain.steps.length < 2; // a single secret tile has no tiers to show
-      el.querySelector('.secret').hidden = !chain.secret;
-      host.appendChild(el);
-      achEls.push({
-        chain, root: el, pips, mark: el.querySelector('.count'), nm: el.querySelector('.nm'), chip: el.querySelector('.tier'),
-        desc: el.querySelector('.desc'), track: el.querySelector('.track'), fill: el.querySelector('.fill'),
-        meta: el.querySelector('.meta'), earned: el.querySelector('.earned'), pill: el.querySelector('.newpill'),
-        btn, bc: el.querySelector('.bc'),
       });
+      host.appendChild(el);
+      achEls.push({ chain, root: el, pips, med: el.querySelector('.med'), tags: el.querySelector('.atags'), tier: el.querySelector('.tiernum'), track: el.querySelector('.mbar'), fill: el.querySelector('.mbar i'), sr: el.querySelector('.sr'), btn });
     });
     achKey = achView + '|' + L.achCount(s);
   }
@@ -638,36 +635,36 @@ export function createUI(h) {
   function updateAch(s) {
     const n = L.achCount(s), rank = L.rankFor(n), nextRank = RANKS.find((r) => r.min > n);
     if (achKey !== achView + '|' + n) buildAch(s);
-    setText($('achcount'), L.secretsDone(s) ? n + ' / ' + ACHS.length : String(n)); // no total until every secret commendation is earned
+    const total = L.secretsDone(s) ? n + '/' + ACHS.length : String(n); // no total until every secret commendation is earned
+    setHtml($('achcount'), chip('goals', total, '', 16)); $('achcount').setAttribute('aria-label', n + (L.secretsDone(s) ? ' of ' + ACHS.length : '') + ' commendations earned');
+    setHtml($('achrank'), chip('star', rank.name, 'dim', 16));
+    $('achrank').setAttribute('aria-label', 'Rank: ' + rank.name + (nextRank ? '. Next: ' + nextRank.name + ' at ' + nextRank.min + ' (' + (nextRank.min - n) + ' to go).' : '. The highest rank.'));
+    setHtml($('achbonus'), chip('bolt', '+' + pct(L.achBonusTotal(s)), 'dim', 16)); $('achbonus').setAttribute('aria-label', 'Commendation bonus to output and taps: +' + pct(L.achBonusTotal(s)));
+    setText($('achnote'), 'Each tier you reach gives a permanent output and tap bonus (+1% for the first 32, +0.5% for the rest) and a one-time ore gift you claim here. They stay through relocations. Current bonus: +' + pct(L.achBonusTotal(s)) + '.' + (nextRank ? ' Next rank: ' + nextRank.name + ' at ' + nextRank.min + ' (' + (nextRank.min - n) + ' to go).' : ' You hold the highest rank.'));
     const all = L.pendingGifts(s), ab = $('ach-claim');
     ab.hidden = all.count < 2; // one waiting gift is claimed from its own card
-    if (all.count >= 2) setText(ab, 'Claim all ' + all.count + ' rewards +' + L.fmt(all.ore));
-    setText($('achrank'), 'Rank: ' + rank.name + (nextRank ? '. Next: ' + nextRank.name + ' at ' + nextRank.min + ' (' + (nextRank.min - n) + ' to go).' : '. The highest rank.'));
-    setText($('achnote'), 'Each tier you reach gives a permanent output and tap bonus (+1% for the first 32, +0.5% for the rest) and a one-time ore gift you claim here. They stay through relocations. Current bonus: +' + pct(L.achBonusTotal(s)) + '.');
+    if (all.count >= 2) { setHtml(ab, '<span class="bn">Claim all</span><span class="bc">' + icon('ore', 14) + '+' + L.fmt(all.ore) + '</span>'); ab.setAttribute('aria-label', 'Claim all ' + all.count + ' rewards, ' + L.fmt(all.ore) + ' ore'); }
     achEls.forEach((e) => {
-      const st = L.chainState(s, e.chain), a = st.next || st.last;
+      const st = L.chainState(s, e.chain), a = st.next || st.last, tier = tierOf(a), cls = st.complete ? 'tc' : 't' + tier;
       e.root.classList.toggle('done', st.complete);
       e.pips.forEach((p, i) => p.classList.toggle('on', i < st.earnedCount));
-      setText(e.nm, a.name);
-      setText(e.chip, st.complete ? 'Complete' : TIER_NAMES[tierOf(a) - 1]);
-      e.chip.className = 'tier ' + (st.complete ? 'tc' : 't' + tierOf(a));
-      setText(e.desc, st.complete ? 'Every tier earned.' : a.desc);
+      if (e.med.dataset.k !== cls) { e.med.dataset.k = cls; e.med.className = 'med ' + cls; }
+      setHtml(e.med, icon(st.complete ? 'check' : 'star', 18));
+      const fresh = e.chain.steps.some((x) => freshAch.has(x.id));
+      setHtml(e.tags, (e.chain.secret ? chip('lock', 'secret', 'dim', 12) : '') + (fresh ? chip('', 'New', 'hot') : ''));
       e.track.hidden = st.complete;
-      e.pill.hidden = !e.chain.steps.some((x) => freshAch.has(x.id));
       const gift = L.pendingGifts(s, e.chain.id);
       e.btn.hidden = !gift.count; e.root.classList.toggle('claim', gift.count > 0);
-      if (gift.count) { setText(e.bc, '+' + L.fmt(gift.ore)); e.btn.setAttribute('aria-label', 'Claim ' + L.fmt(gift.ore) + ' t for ' + e.chain.title); }
-      const earnedNames = e.chain.steps.filter((x) => s.ach[x.id]).map((x) => '✓ ' + x.name);
-      setText(e.earned, st.earnedCount && !st.complete ? earnedNames.join('   ') : (st.complete ? earnedNames.join('   ') : ''));
-      e.earned.hidden = !st.earnedCount;
-      if (st.complete) {
-        setText(e.mark, '✓'); setText(e.meta, '');
-      } else {
+      if (gift.count) { setHtml(e.btn, icon('ore', 14) + '+' + L.fmt(gift.ore)); e.btn.setAttribute('aria-label', 'Claim ' + L.fmt(gift.ore) + ' ore for ' + e.chain.title); }
+      const earnedNames = e.chain.steps.filter((x) => s.ach[x.id]).map((x) => x.name);
+      let said;
+      if (st.complete) { setText(e.tier, 'Complete'); said = e.chain.title + ': every tier earned (' + earnedNames.join(', ') + ').'; }
+      else {
         const v = Math.min(L.achValue(s, a), a.t);
-        setText(e.mark, Math.floor(100 * v / a.t) + '%');
-        setText(e.meta, L.fmt(v) + ' / ' + L.fmt(a.t) + '\nTier ' + (st.earnedCount + 1) + ' of ' + st.total + '. Reward: +' + pct(L.achBonus(a)) + ' output and about ' + L.fmt(L.achGiftAmount(s, a)) + ' t');
-        setFill(e.fill, 100 * v / a.t);
+        setText(e.tier, TIER_NAMES[tier - 1] + ' · ' + L.fmt(v) + '/' + L.fmt(a.t)); setFill(e.fill, 100 * v / a.t);
+        said = e.chain.title + ', ' + TIER_NAMES[tier - 1] + ': ' + a.name + '. ' + a.desc + ' ' + L.fmt(v) + ' of ' + L.fmt(a.t) + '. Tier ' + (st.earnedCount + 1) + ' of ' + st.total + '. Reward: +' + pct(L.achBonus(a)) + ' output and about ' + L.fmt(L.achGiftAmount(s, a)) + ' ore.' + (earnedNames.length ? ' Earned: ' + earnedNames.join(', ') + '.' : '');
       }
+      setText(e.sr, said); e.root.title = a.name + ': ' + (st.complete ? 'every tier earned' : a.desc);
     });
   }
   /** Marks commendations earned just now, so they carry a NEW pill (and the Goals tab a dot) until the player has seen them. */
