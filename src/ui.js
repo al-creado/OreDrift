@@ -316,11 +316,11 @@ export function createUI(h) {
   function buildFleet() {
     const host = $('fleet'); host.textContent = '';
     GENS.forEach((g) => {
-      const el = document.createElement('article'); el.className = 'card';
-      el.innerHTML = '<div class="count"></div><div class="info"><h3 class="name"></h3><p class="desc"></p><p class="meta"></p></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
+      const el = document.createElement('article'); el.className = 'vcard';
+      el.innerHTML = '<div class="ring" style="--p:0"><span class="rn" aria-hidden="true"></span></div><div class="vbody"><h3></h3><p class="vflav"></p><div class="chips" role="group"></div></div><button class="buy" type="button"><span class="bn"></span><span class="bc"></span></button>';
       const c = {
-        root: el, count: el.querySelector('.count'), name: el.querySelector('.name'), desc: el.querySelector('.desc'),
-        meta: el.querySelector('.meta'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc'),
+        root: el, ring: el.querySelector('.ring'), rn: el.querySelector('.rn'), name: el.querySelector('h3'), flav: el.querySelector('.vflav'),
+        chips: el.querySelector('.chips'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn'), bc: el.querySelector('.bc'),
       };
       c.btn.addEventListener('click', () => h.onBuy(g, buyMode));
       host.appendChild(el); cards[g.id] = c;
@@ -330,24 +330,44 @@ export function createUI(h) {
     let lockShown = false;
     const pm = L.prodMult(s);
     GENS.forEach((g, i) => {
-      const c = cards[g.id], n = L.own(s, g.id);
+      const c = cards[g.id];
       if (L.revealed(s, g, i)) {
-        c.root.hidden = false; c.root.classList.remove('locked'); c.btn.hidden = false;
-        const each = g.rate * L.milestoneMult(n || 1) * pm, next = MILESTONES.find((k) => k > n);
-        setText(c.count, String(n)); setText(c.name, g.name); setText(c.desc, g.desc);
-        setText(c.meta, n > 0
-          ? L.fmt(each) + ' t/s each, ' + L.fmt(n * each) + ' t/s total\n' + (next ? 'Output doubles at ' + next + ' owned' : 'All output boosts earned')
-          : L.fmt(g.rate * pm) + ' t/s each\nOutput doubles at ' + MILESTONES[0] + ' owned');
+        c.root.hidden = false; c.btn.hidden = false;
+        const r = L.vesselRing(s, g), each = g.rate * L.milestoneMult(r.n || 1) * pm, total = r.n * each;
         const q = L.buyQty(s, g, buyMode), cost = L.bulkCost(s, g, q), belt = L.vesselNeedsBelt(s, g), can = !belt && s.ore >= cost;
         c.root.classList.toggle('locked', belt);
-        if (belt) { setText(c.desc, 'Needs a new belt. Relocate once to unlock.'); setText(c.bn, 'Locked'); setText(c.bc, ''); }
-        else { setText(c.bn, 'Buy ×' + q); setText(c.bc, L.fmt(cost)); }
+        setText(c.name, g.name);
+        const ring = c.ring;
+        if (belt) { // waiting for the first relocation
+          ring.style.setProperty('--p', '0'); ring.classList.remove('full'); ring.classList.add('plain');
+          setHtml(c.rn, icon('lock', 22));
+          setText(c.flav, ''); c.flav.hidden = true;
+          setHtml(c.chips, chip('belt', 'relocate', 'dim'));
+          c.chips.setAttribute('aria-label', g.name + ' needs a new belt. Relocate once to unlock.');
+          setHtml(c.bn, icon('lock', 16)); setHtml(c.bc, '');
+          c.btn.setAttribute('aria-label', g.name + ' is locked until you relocate');
+        } else {
+          ring.classList.remove('plain'); ring.classList.toggle('full', r.maxed);
+          ring.style.setProperty('--p', r.progress.toFixed(1));
+          setHtml(c.rn, '<b>' + r.n + '</b>' + (r.maxed ? '' : '<small>/' + r.next + '</small>'));
+          const fresh = r.n === 0; // the one-line description is only for a vessel you have not met yet
+          c.flav.hidden = !fresh; setText(c.flav, fresh ? g.desc : '');
+          setHtml(c.chips, fresh ? chip('bolt', L.fmt(each) + '/s each', 'dim') : chip('bolt', L.fmt(total) + '/s') + (r.maxed ? chip('star', 'maxed', 'dim') : ''));
+          c.chips.setAttribute('aria-label', g.name + ': ' + r.n + ' owned, ' + L.fmt(each) + ' ore per second each' + (r.n ? ', ' + L.fmt(total) + ' in total' : '') + (r.maxed ? ', all doublings earned' : ', output doubles at ' + r.next + ' owned'));
+          setText(c.bn, '×' + q); setHtml(c.bc, icon('ore', 14) + L.fmt(cost));
+          c.btn.setAttribute('aria-label', 'Buy ×' + q + ' ' + g.name + ' for ' + L.fmt(cost) + ' ore');
+        }
         c.btn.disabled = !can; c.btn.classList.toggle('can', can);
-      } else if (!lockShown) {
+      } else if (!lockShown) { // the next vessel, still a secret
         lockShown = true;
-        c.root.hidden = false; c.root.classList.add('locked'); c.btn.hidden = true;
-        setText(c.count, '?'); setText(c.name, 'Unknown vessel');
-        setText(c.desc, 'Mine ' + L.fmt(g.base * 0.4) + ' t this run to reveal it.'); setText(c.meta, '');
+        const need = g.base * 0.4;
+        c.root.hidden = false; c.btn.hidden = true; c.root.classList.add('locked');
+        c.ring.classList.remove('full', 'plain'); // the arc fills as you mine toward revealing it
+        c.ring.style.setProperty('--p', Math.max(0, Math.min(100, s.total / need * 100)).toFixed(1));
+        setText(c.name, 'Unknown vessel');
+        setHtml(c.rn, '<b>?</b>'); c.flav.hidden = true; setText(c.flav, '');
+        setHtml(c.chips, chip('ore', L.fmt(need), 'dim') + chip('lock', 'this run', 'dim'));
+        c.chips.setAttribute('aria-label', 'Unknown vessel. Mine ' + L.fmt(need) + ' ore this run to reveal it.');
       } else c.root.hidden = true;
     });
   }

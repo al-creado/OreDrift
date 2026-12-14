@@ -357,3 +357,13 @@ html.retro .vcard h3 { font-size: .95rem; }
 .tile .chips, .opt button .chips { justify-content: center; width: 100%; }
 .tile .chip, .opt button .chip { max-width: 100%; white-space: normal; justify-content: center; }
 .tile { padding: 10px 4px; }
+
+/* ---------- vessel cards ---------- */
+.rn { display: grid; justify-items: center; line-height: 1; color: var(--text); }
+.rn b { font: 700 1rem/1 var(--f-mono); color: var(--text); }
+.rn small { margin-top: 2px; font: 500 .6rem/1.2 var(--f-mono); color: var(--muted); }
+.ring.full .rn b { color: var(--ore); }
+.vcard.locked { opacity: .65; border-style: dashed; }
+.vcard.locked .ring > * { color: var(--muted); }
+.vflav { margin: -2px 0 6px; font-size: .78rem; color: var(--muted); }
+.vcard .chip { max-width: 100%; white-space: normal; }
