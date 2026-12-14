@@ -381,41 +381,40 @@ export function createUI(h) {
     const host = $('ups');
     if (key !== upKey) {
       upKey = key; upEls = {}; host.textContent = '';
-      if (!vis.length) {
-        const e = document.createElement('div'); e.className = 'empty';
-        e.textContent = installed === UPS.length
-          ? 'Everything is installed. Relocate on the Belt tab to start a stronger run.'
-          : 'Nothing to install yet. Keep mining and new gear shows up here.';
-        host.appendChild(e);
-      }
+      const FX_ICON = { tap: 'tap', fleet: 'bolt', link: 'link' };
+      const card = (o) => { // the shared card: an icon tile or ring, a name, chips, and an optional button
+        const el = document.createElement('article'); el.className = 'vcard' + (o.locked ? ' locked' : '');
+        el.innerHTML = '<div class="ring ' + (o.ringCls || 'plain') + '" style="--p:' + (o.p || 0).toFixed(1) + '"><span class="rn" aria-hidden="true">' + o.ring + '</span></div><div class="vbody"><h3></h3><div class="chips" role="group"></div></div>';
+        el.querySelector('h3').textContent = o.name; const ch = el.querySelector('.chips'); ch.innerHTML = o.chips; ch.setAttribute('aria-label', o.label);
+        if (o.btn) el.appendChild(o.btn);
+        return el;
+      };
       vis.forEach((u) => {
-        const el = document.createElement('article'); el.className = 'card up';
-        const info = document.createElement('div'); info.className = 'info';
-        const hd = document.createElement('h3'); hd.className = 'name'; hd.textContent = u.name;
-        const p = document.createElement('p'); p.className = 'desc'; p.textContent = u.desc;
-        info.append(hd, p);
-        const belt = L.upgradeNeedsBelt(s, u);
-        if (belt) { const m = document.createElement('p'); m.className = 'meta'; m.textContent = 'Needs a new belt. Relocate once to unlock.'; info.appendChild(m); }
+        const fx = L.upEffect(u), belt = L.upgradeNeedsBelt(s, u);
         const b = document.createElement('button'); b.type = 'button'; b.className = 'buy';
-        b.innerHTML = '<span class="bn">Install</span><span class="bc"></span>';
-        b.querySelector('.bc').textContent = L.fmt(u.cost);
+        if (belt) { b.innerHTML = '<span class="bn">' + icon('lock', 16) + '</span>'; b.setAttribute('aria-label', u.name + ' is locked until you relocate'); }
+        else {
+          b.innerHTML = '<span class="bn">Install</span><span class="bc">' + icon('ore', 14) + L.fmt(u.cost) + '</span>';
+          b.setAttribute('aria-label', 'Install ' + u.name + ' for ' + L.fmt(u.cost) + ' ore');
+        }
         b.addEventListener('click', () => h.onBuyUp(u));
-        el.append(info, b); host.appendChild(el); upEls[u.id] = b;
+        host.appendChild(card({ locked: belt, ring: icon(FX_ICON[fx.kind], 24), name: u.name, chips: chip('', fx.label) + (belt ? chip('belt', 'relocate', 'dim') : ''), label: u.name + ': ' + u.desc + (belt ? ' Needs a new belt. Relocate once to unlock.' : ''), btn: b }));
+        upEls[u.id] = b;
       });
       if (waiting) {
-        const w = document.createElement('div'); w.className = 'foot';
-        w.textContent = waiting + ' more ' + (waiting === 1 ? 'upgrade is' : 'upgrades are') + ' ready. They show up as you install these.';
+        const w = document.createElement('div'); w.className = 'foot chips'; w.innerHTML = chip('ups', '+' + waiting, 'dim');
+        w.setAttribute('role', 'group'); w.setAttribute('aria-label', waiting + ' more ' + (waiting === 1 ? 'upgrade is' : 'upgrades are') + ' ready. They show up as you install these.');
         host.appendChild(w);
       }
       if (nx) { // a hint of what comes next, like the unknown vessel on the Fleet tab
-        const el = document.createElement('article'); el.className = 'card up locked';
-        const info = document.createElement('div'); info.className = 'info';
-        const hd = document.createElement('h3'); hd.className = 'name'; hd.textContent = 'Unknown upgrade';
-        const p = document.createElement('p'); p.className = 'desc';
-        p.textContent = 'Mine ' + L.fmt(nx.ore) + ' t this run to reveal it.';
-        info.append(hd, p); el.append(info); host.appendChild(el);
+        host.appendChild(card({ locked: true, ringCls: '', p: Math.max(0, Math.min(100, s.total / nx.ore * 100)), ring: '<b>?</b>', name: 'Unknown upgrade', chips: chip('ore', L.fmt(nx.ore), 'dim') + chip('lock', 'this run', 'dim'), label: 'Unknown upgrade. Mine ' + L.fmt(nx.ore) + ' ore this run to reveal it.' }));
+      } else if (installed === UPS.length) {
+        const w = document.createElement('div'); w.className = 'foot chips'; w.innerHTML = chip('star', 'all installed') + chip('belt', 'relocate', 'dim');
+        w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Everything is installed. Relocate on the Belt tab to start a stronger run.');
+        host.appendChild(w);
       }
-      const f = document.createElement('div'); f.className = 'foot'; f.textContent = installed + ' installed, ' + (UPS.length - installed) + ' left';
+      const f = document.createElement('div'); f.className = 'foot chips'; f.innerHTML = chip('ups', installed + '/' + UPS.length, 'dim');
+      f.setAttribute('role', 'group'); f.setAttribute('aria-label', installed + ' installed, ' + (UPS.length - installed) + ' left');
       host.appendChild(f);
     }
     vis.forEach((u) => {

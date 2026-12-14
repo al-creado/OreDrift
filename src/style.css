@@ -387,3 +387,15 @@ html.retro .rn b.d4 { font-size: .5rem; }
 }
 html.retro #fleet .vcard { grid-template-columns: 56px minmax(0, 1fr); }
 html.retro #fleet .vcard .buy { grid-column: 1 / -1; width: 100%; min-height: 44px; }
+
+/* ---------- upgrade cards ---------- */
+#ups { container: fleet / inline-size; }
+#ups .vcard h3 { overflow-wrap: break-word; }
+.foot.chips { justify-content: center; }
+.ring.plain .rn b { color: var(--muted); }
+@container fleet (max-width: 17.5rem) {
+  #ups .vcard { grid-template-columns: 56px minmax(0, 1fr); }
+  #ups .vcard .buy { grid-column: 1 / -1; width: 100%; min-height: 44px; }
+}
+html.retro #ups .vcard { grid-template-columns: 56px minmax(0, 1fr); }
+html.retro #ups .vcard .buy { grid-column: 1 / -1; width: 100%; min-height: 44px; }
