@@ -6,7 +6,7 @@ import { icon, chip, MISSION_ICON } from './icons.js';
 import policyHtml from '../docs/index.html?raw'; // the hosted privacy policy page: one file feeds the web page and this in-app copy
 
 const $ = (id) => document.getElementById(id);
-const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+const setText = (el, s) => { if (el.textContent !== s) { el.textContent = s; el.__h = undefined; } }; // setHtml's cache must not outlive a text write, or a later setHtml of the old markup would be skipped
 const setHtml = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }; // only touches the DOM when the markup changed
 
 /**
@@ -530,7 +530,7 @@ export function createUI(h) {
     $('rl-lose').setAttribute('aria-label', 'You lose: ' + L.fmt(lose.ore) + ' t of ore, ' + lose.vessels + ' vessel' + (lose.vessels === 1 ? '' : 's') + ', ' + lose.upgrades + ' upgrade' + (lose.upgrades === 1 ? '' : 's') + ' and this run\'s ' + L.fmt(lose.run) + ' t of progress.');
     const idle = '<span class="bn">Relocate</span><span class="bc">' + (g >= 1 ? icon('star', 14) + '+1' : icon('lock', 14)) + '</span>';
     btn.__idle = idle; if (!btn.__armed) setHtml(btn, idle); // while "tap again" is showing, leave it alone
-    btn.setAttribute('aria-label', g >= 1 ? 'Relocate to ' + next.name + ': ' + gainSaid : 'Relocate: ' + gainSaid);
+    if (!btn.__armed) btn.setAttribute('aria-label', g >= 1 ? 'Relocate to ' + next.name + ': ' + gainSaid : 'Relocate: ' + gainSaid);
     const sw = (el, on) => { el.setAttribute('aria-checked', String(!!on)); el.classList.toggle('on', !!on); };
     sw($('snd'), s.sound); sw($('mus'), s.music); sw($('hap'), s.haptics);
     if (!$('notify-row').hidden) sw($('notify'), s.notify);
@@ -892,12 +892,19 @@ export function createUI(h) {
     if (switching && name !== 'fleet') $('tab-' + name).scrollTop = 0; // Fleet keeps its place; the others start at the top (Goals then jumps to a waiting reward)
   }
   /** A button that needs two taps: the first shows `armedHtml` for 4 seconds, the second runs `action`. `idle()` gives the markup to go back to. */
-  function confirmable(btn, idle, armedHtml, action) {
-    let armed = false, timer = 0;
+  function confirmable(btn, idle, armedHtml, action, armedLabel) {
+    let armed = false, timer = 0, prevLabel = null;
     const show = (html) => { btn.__h = html; btn.innerHTML = html; };
-    const back = () => { armed = false; btn.__armed = false; show(idle()); };
+    const back = () => {
+      armed = false; btn.__armed = false; show(idle());
+      if (prevLabel === null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', prevLabel); // screen readers hear the normal name again
+    };
     btn.addEventListener('click', () => {
-      if (!armed) { armed = true; btn.__armed = true; show(armedHtml); timer = setTimeout(back, 4000); return; }
+      if (!armed) {
+        armed = true; btn.__armed = true; show(armedHtml);
+        prevLabel = btn.getAttribute('aria-label'); btn.setAttribute('aria-label', armedLabel); // and hear "tap again" while it is armed
+        timer = setTimeout(back, 4000); return;
+      }
       clearTimeout(timer); back(); action();
     });
   }
@@ -911,8 +918,8 @@ export function createUI(h) {
     }));
     document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => { selectTab(b.dataset.tab); h.onRefresh(); }));
     const wipeIdle = icon('trash', 18) + 'Wipe save'; setHtml($('wipe'), wipeIdle);
-    confirmable($('relocate'), () => $('relocate').__idle || '<span class="bn">Relocate</span>', '<span class="bn">Tap again</span><span class="bc">' + icon('help', 14) + 'to relocate</span>', h.onRelocate);
-    confirmable($('wipe'), () => wipeIdle, icon('trash', 18) + 'Tap again to wipe', h.onWipe);
+    confirmable($('relocate'), () => $('relocate').__idle || '<span class="bn">Relocate</span>', '<span class="bn">Tap again</span><span class="bc">' + icon('check', 14) + 'to relocate</span>', h.onRelocate, 'Tap again to relocate. This leaves the belt and loses this run.');
+    confirmable($('wipe'), () => wipeIdle, icon('trash', 18) + 'Tap again to wipe', h.onWipe, 'Tap again to wipe your save. This cannot be undone.');
     setHtml($('privacy'), icon('doc', 18) + 'Privacy policy'); setHtml($('save-note'), chip('lock', 'saved on this device', 'dim'));
     document.querySelectorAll('.sico[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i, 22); });
     const BELT_ICON = { relocate: 'belt', cosmetics: 'palette', settings: 'gear' };
