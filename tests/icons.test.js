@@ -5,7 +5,7 @@ import { WEEKLY_TYPES } from '../src/logic.js';
 
 describe('icons', () => {
   it('every new icon name renders an svg', () => {
-    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star', 'link', 'cart', 'comet', 'swap', 'check', 'grid', 'next', 'play', 'gear', 'palette', 'speaker', 'music', 'vibrate', 'bell', 'trash', 'doc', 'flag']) {
+    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star', 'link', 'cart', 'comet', 'swap', 'check', 'grid', 'next', 'play', 'gear', 'palette', 'speaker', 'music', 'vibrate', 'bell', 'trash', 'doc', 'flag', 'duck']) {
       const s = icon(n);
       expect(s, n).toContain('<svg');
       expect(s, n).toContain('viewBox="0 0 24 24"');

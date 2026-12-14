@@ -50,6 +50,8 @@ const PATHS = {
   trash: '<path d="M5 7h14M9 7V4.5h6V7M7 7l1 13h8l1-13M10 11v6M14 11v6"/>',
   doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   flag: '<path d="M6 21V4M6 5h11l-2 4 2 4H6"/>',
+  // a rubber duck, for the secret stat
+  duck: '<path d="M5 14c0-3 2.5-5 5.5-5 1 0 1.5-.5 1.5-1.5C12 6 13 5 14.5 5S17 6 17 7.5c0 1-.5 1.5-1.5 2 0 3 .5 4.5 2.5 5-1 3-4 4.5-7.5 4.5S5 17.5 5 14z"/><path d="M17 7.5h2.5"/>',
   // an asteroid with a tap ripple
   tap: '<path d="M6.5 6l5.5-2.5 5.5 2.5 2 5-2.5 5.5-5.5 2-5-2.5L4.5 11z"/><circle cx="10" cy="10.5" r="1.2"/><circle cx="14.2" cy="14.4" r="1.7"/>',
 };

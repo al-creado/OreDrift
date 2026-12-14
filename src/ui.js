@@ -43,12 +43,16 @@ export function createUI(h) {
     JOURNAL.forEach((c, i) => {
       const open = i < L.journalCount(s); // chapters open in order
       const el = document.createElement('article'); el.className = 'chapter' + (open ? '' : ' locked');
-      const num = document.createElement('p'); num.className = 'jnum'; num.textContent = 'Chapter ' + (i + 1);
+      const med = document.createElement('span'); med.className = 'jmed'; med.setAttribute('aria-hidden', 'true');
+      if (open) med.textContent = String(i + 1); else med.innerHTML = icon('lock', 20);
+      const box = document.createElement('div');
       const title = document.createElement('h3'); title.textContent = open ? c.title : 'Locked';
       if (open && i >= seen) { const n = document.createElement('span'); n.className = 'newpill'; n.textContent = 'New'; title.appendChild(n); }
-      el.append(num, title);
+      const num = document.createElement('p'); num.className = 'jnum'; num.textContent = 'Chapter ' + (i + 1);
+      box.append(title, num);
+      const top = document.createElement('div'); top.className = 'jtop'; top.append(med, box); el.appendChild(top);
       if (open) c.text.forEach((t) => { const p = document.createElement('p'); p.textContent = t; el.appendChild(p); });
-      else { const r = document.createElement('p'); r.className = 'jreq'; r.textContent = L.journalLockedReq(s, i); el.appendChild(r); }
+      else { const r = document.createElement('p'); r.className = 'jreq'; r.innerHTML = chip('lock', L.journalLockedReq(s, i), 'dim', 14); el.appendChild(r); }
       host.appendChild(el);
     });
   }
@@ -486,19 +490,22 @@ export function createUI(h) {
   function updateCaptain(s) {
     if (activeTab !== 'captain') return;
     const chapters = L.journalCount(s);
-    setText($('jnote'), chapters + ' of ' + JOURNAL.length + ' chapters unlocked. A story of the Drift, told as you go.');
+    setHtml($('jcount'), chip('captain', chapters + '/' + JOURNAL.length, '', 16));
+    $('jcount').setAttribute('aria-label', chapters + ' of ' + JOURNAL.length + ' chapters unlocked');
+    $('jpips').setAttribute('aria-label', chapters + ' of ' + JOURNAL.length + ' chapters unlocked. A story of the Drift, told as you go.');
+    $('jpips').querySelectorAll('b').forEach((p, i) => p.classList.toggle('on', i < chapters));
     $('jnew').hidden = chapters <= s.journalSeen;
     setText($('st-all'), L.fmt(s.allTime) + ' t'); setText($('st-run'), L.fmt(s.total) + ' t');
     setText($('st-taps'), s.taps.toLocaleString('en-US'));
     setText($('st-fleet'), String(L.fleetCount(s)));
     setText($('st-runs'), String(s.runs));
-    const xp = L.expeditionsUnlocked(s); // stays out of the list until expeditions open
-    $('st-trips-k').hidden = $('st-trips').hidden = $('st-data-k').hidden = $('st-data').hidden = $('st-cuts-k').hidden = $('st-cuts').hidden = !xp;
+    const xp = L.expeditionsUnlocked(s); // stays out of the grid until expeditions open
+    $('stt-trips').hidden = $('stt-data').hidden = $('stt-cuts').hidden = !xp;
     setText($('st-trips'), String(s.stats.trips)); setText($('st-data'), String(s.data)); setText($('st-cuts'), String(s.stats.siphonCuts));
-    $('st-duck-k').hidden = $('st-duck').hidden = !(s.stats.ducks > 0); // stays secret until the first duck
+    $('stt-duck').hidden = !(s.stats.ducks > 0); // stays secret until the first duck
     setText($('st-duck'), String(s.stats.ducks || 0));
     setText($('st-comets'), String(s.stats.comets)); setText($('st-missions'), String(s.stats.missions));
-    setText($('st-played'), L.fmtDur(s.stats.played)); setText($('st-peak'), L.fmt(s.stats.peak) + ' t/s'); setText($('st-run-best'), String(s.stats.bestRun));
+    setText($('st-played'), L.fmtShort(s.stats.played)); setText($('st-peak'), L.fmt(s.stats.peak) + ' t/s'); setText($('st-run-best'), String(s.stats.bestRun));
     setText($('st-best'), s.stats.best + (s.stats.best === 1 ? ' day' : ' days')); setText($('st-ach'), L.secretsDone(s) ? L.achCount(s) + ' of ' + ACHS.length : String(L.achCount(s))); // the total stays a secret until every secret one is found
     setText($('st-rank'), L.rankFor(L.achCount(s)).name);
   }
@@ -578,6 +585,9 @@ export function createUI(h) {
     $('cache-ico').innerHTML = icon('crate', 20);
     $('supply-btn').addEventListener('click', () => h.onClaimSupply());
     $('ev-help-btn').innerHTML = icon('help', 16);
+    document.querySelectorAll('.si[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i, 20); });
+    const jp = $('jpips'); jp.textContent = ''; JOURNAL.forEach(() => jp.appendChild(document.createElement('b')));
+    $('journal-open').insertAdjacentHTML('afterbegin', icon('captain', 20));
     $('ach-help-btn').innerHTML = icon('help', 16);
     $('ach-help-btn').addEventListener('click', () => { const open = $('achnote').hidden; $('achnote').hidden = !open; $('ach-help-btn').setAttribute('aria-expanded', String(open)); });
     const seg = (v, ic, word) => { $('achseg').querySelector('[data-v="' + v + '"]').innerHTML = icon(ic, 20) + word; };

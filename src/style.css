@@ -499,3 +499,28 @@ html.retro .mrow .mact .qb { border-radius: 0; }
 [data-bview] .chip { max-width: 100%; white-space: normal; }
 .cmp .cv { min-width: 0; max-width: 100%; }
 html.retro .beltseg button { font-size: .5rem; letter-spacing: 0; padding-left: 2px; padding-right: 2px; }
+
+/* ---------- the Captain's log ---------- */
+.jpips { gap: 5px; }
+.jpips b { flex: 1; width: auto; max-width: 28px; }
+#journal-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.statgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 10px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; }
+.stat[hidden] { display: none; }
+.stat .si { color: var(--ore); line-height: 0; order: 1; }
+.stat .sv { order: 2; max-width: 100%; font: 700 .98rem/1.15 var(--f-mono); color: var(--text); overflow-wrap: anywhere; }
+.stat .sl { order: 3; max-width: 100%; font: 600 .62rem/1.25 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+#tab-captain .in { container: goals / inline-size; }
+@container goals (max-width: 21rem) { .statgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+html.retro .statgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.retro .stat .sv { font-size: .7rem; }
+html.retro .stat .sl { font-size: .5rem; letter-spacing: 0; }
+.jtop { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.jmed { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ore); color: var(--ore); font: 800 1.1rem/1 var(--f-display); }
+.chapter.locked .jmed { border-color: var(--line); color: var(--muted); border-style: dashed; }
+.jtop h3 { margin: 0; }
+.jtop .jnum { margin: 4px 0 0; }
+.chapter .chip { white-space: normal; }
+.jtop > div { min-width: 0; }
+.chapter h3 { flex-wrap: wrap; overflow-wrap: anywhere; }
+html.retro .chapter h3 { font-size: 1.1rem; }

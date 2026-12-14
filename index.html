@@ -126,31 +126,31 @@
         <section class="scroll" id="tab-captain" role="tabpanel" aria-label="Captain's log" hidden>
           <div class="in list">
             <div class="sect">
-              <h2>Captain's journal</h2>
-              <p class="note" id="jnote"></p>
+              <div class="row"><h2>Captain's journal</h2><div class="chips"><span id="jcount" role="img"></span></div></div>
+              <div class="cpips jpips" id="jpips" role="img"></div>
               <button class="btn" id="journal-open" type="button">Read the journal <span class="newpill" id="jnew" hidden>New</span></button>
             </div>
             <div class="sect">
               <h2>Logbook</h2>
-              <dl class="stats">
-                <dt>Lifetime ore</dt><dd id="st-all">0 t</dd>
-                <dt>This run</dt><dd id="st-run">0 t</dd>
-                <dt>Taps</dt><dd id="st-taps">0</dd>
-                <dt>Vessels</dt><dd id="st-fleet">0</dd>
-                <dt>Relocations</dt><dd id="st-runs">0</dd>
-                <dt id="st-trips-k" hidden>Expeditions</dt><dd id="st-trips" hidden>0</dd>
-                <dt id="st-data-k" hidden>Research data</dt><dd id="st-data" hidden>0</dd>
-                <dt id="st-cuts-k" hidden>Pushed SIPHON back</dt><dd id="st-cuts" hidden>0</dd>
-                <dt>Time played</dt><dd id="st-played">0 m</dd>
-                <dt>Highest output</dt><dd id="st-peak">0 t/s</dd>
-                <dt>Comets and ships caught</dt><dd id="st-comets">0</dd>
-                <dt id="st-duck-k" hidden>Rubber ducks</dt><dd id="st-duck" hidden>0</dd>
-                <dt>Best catch streak</dt><dd id="st-run-best">0</dd>
-                <dt>Missions done</dt><dd id="st-missions">0</dd>
-                <dt>Best supply streak</dt><dd id="st-best">0 days</dd>
-                <dt>Commendations</dt><dd id="st-ach">0</dd>
-                <dt>Rank</dt><dd id="st-rank">Rookie</dd>
-              </dl>
+              <div class="statgrid">
+                <div class="stat"><span class="si" data-i="ore" aria-hidden="true"></span><span class="sl">Lifetime ore</span><b class="sv" id="st-all">0 t</b></div>
+                <div class="stat"><span class="si" data-i="flag" aria-hidden="true"></span><span class="sl">This run</span><b class="sv" id="st-run">0 t</b></div>
+                <div class="stat"><span class="si" data-i="tap" aria-hidden="true"></span><span class="sl">Taps</span><b class="sv" id="st-taps">0</b></div>
+                <div class="stat"><span class="si" data-i="fleet" aria-hidden="true"></span><span class="sl">Vessels</span><b class="sv" id="st-fleet">0</b></div>
+                <div class="stat"><span class="si" data-i="belt" aria-hidden="true"></span><span class="sl">Relocations</span><b class="sv" id="st-runs">0</b></div>
+                <div class="stat" id="stt-trips" hidden><span class="si" data-i="crate" aria-hidden="true"></span><span class="sl">Expeditions</span><b class="sv" id="st-trips">0</b></div>
+                <div class="stat" id="stt-data" hidden><span class="si" data-i="data" aria-hidden="true"></span><span class="sl">Research data</span><b class="sv" id="st-data">0</b></div>
+                <div class="stat" id="stt-cuts" hidden><span class="si" data-i="vortex" aria-hidden="true"></span><span class="sl">Pushed SIPHON back</span><b class="sv" id="st-cuts">0</b></div>
+                <div class="stat"><span class="si" data-i="clock" aria-hidden="true"></span><span class="sl">Time played</span><b class="sv" id="st-played">0 m</b></div>
+                <div class="stat"><span class="si" data-i="bolt" aria-hidden="true"></span><span class="sl">Highest output</span><b class="sv" id="st-peak">0 t/s</b></div>
+                <div class="stat"><span class="si" data-i="comet" aria-hidden="true"></span><span class="sl">Flyers caught</span><b class="sv" id="st-comets">0</b></div>
+                <div class="stat" id="stt-duck" hidden><span class="si" data-i="duck" aria-hidden="true"></span><span class="sl">Rubber ducks</span><b class="sv" id="st-duck">0</b></div>
+                <div class="stat"><span class="si" data-i="ups" aria-hidden="true"></span><span class="sl">Catch streak</span><b class="sv" id="st-run-best">0</b></div>
+                <div class="stat"><span class="si" data-i="check" aria-hidden="true"></span><span class="sl">Missions done</span><b class="sv" id="st-missions">0</b></div>
+                <div class="stat"><span class="si" data-i="flame" aria-hidden="true"></span><span class="sl">Supply streak</span><b class="sv" id="st-best">0 days</b></div>
+                <div class="stat"><span class="si" data-i="goals" aria-hidden="true"></span><span class="sl">Commendations</span><b class="sv" id="st-ach">0</b></div>
+                <div class="stat"><span class="si" data-i="star" aria-hidden="true"></span><span class="sl">Rank</span><b class="sv" id="st-rank">Rookie</b></div>
+              </div>
             </div>
           </div>
         </section>
