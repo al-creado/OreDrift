@@ -6,7 +6,7 @@
 import {
   GENS, UPS, ACHS, MILESTONES, GROWTH, OFFLINE_CAP, OFFLINE_RATE, PRESTIGE_BASE, PRESTIGE_GROWTH_DIV, PRESTIGE_GROWTH_POW,
   FRENZY_MULT, FRENZY_MAX_MS, SKINS, ACH_BONUS, ACH_GIFT, RANKS, CHAIN_TITLES, JOURNAL, SURVEY_BONUS, MAX_BUY, MISSION_TYPES, TAP_TARGETS,
-  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS, TRIPS, TRIP_RISKY, TRIP_BIAS, FIRST_BELT,
+  PRODUCTS, BOOST_MULT, GRANTED_KEEP, STREAK_TIERS, TRIPS, TRIP_RISKY, TRIP_BIAS, FIRST_BELT, RIVAL,
 } from './data.js';
 
 /* ---------- random ---------- */
@@ -91,10 +91,33 @@ export const achMult = (S) => 1 + achBonusTotal(S);
 export const iapMult = (S) => (S.iap && S.iap.boost ? BOOST_MULT : 1);
 export const adsRemoved = (S) => !!(S.iap && S.iap.removeAds);
 
+/* ---------- SIPHON, the rival company ---------- */
+/** SIPHON arrives with the first relocation, like expeditions. */
+export const rivalActive = (S) => S.runs >= 1;
+/** Output and taps are cut by a third of SIPHON's share (at most 10%). */
+export const rivalMult = (S) => (rivalActive(S) ? 1 - S.rival.share / RIVAL.lossDiv : 1);
+/** Grows SIPHON's share while you play (call only for live ticks, never for time away). Mutates S. */
+export function growRival(S, sec) {
+  if (!rivalActive(S) || !(sec > 0)) return;
+  S.rival.share = Math.min(RIVAL.max, S.rival.share + sec * RIVAL.growth);
+}
+/** Ore for hiring security: 15 minutes of output, at least 300 t. */
+export const securityCost = (S) => minutesOfOre(S, RIVAL.securityMinutes, RIVAL.securityFloor);
+/** Pays to push SIPHON back 5 points. Mutates S. Returns { ok, cost, cut }; refused (nothing spent) with no claim to cut, before the first relocation, or without the ore. */
+export function hireSecurity(S) {
+  const cost = securityCost(S);
+  if (!rivalActive(S) || S.rival.share <= 0 || S.ore < cost) return { ok: false, cost, cut: 0 };
+  const cut = Math.min(S.rival.share, RIVAL.securityCut);
+  S.ore -= cost;
+  S.rival.share -= cut;
+  S.stats.siphonCuts++;
+  return { ok: true, cost, cut };
+}
+
 export function prodMult(S) {
   let m = 1;
   for (const u of UPS) if (S.ups[u.id] && u.prod) m *= u.prod;
-  return m * surveyMult(S) * achMult(S) * iapMult(S);
+  return m * surveyMult(S) * achMult(S) * iapMult(S) * rivalMult(S);
 }
 
 export const frenzyOn = (S, now) => now < S.frenzyUntil;
@@ -124,7 +147,7 @@ export function tapValue(S, now, o) {
     if (u.tap) m *= u.tap;
     if (u.link) l += u.link;
   }
-  return m * surveyMult(S) * achMult(S) * iapMult(S) * (frenzyOn(S, now) ? FRENZY_MULT : 1) + o * l;
+  return m * surveyMult(S) * achMult(S) * iapMult(S) * rivalMult(S) * (frenzyOn(S, now) ? FRENZY_MULT : 1) + o * l;
 }
 
 /* ---------- buying ---------- */
@@ -245,6 +268,7 @@ export function relocate(S) {
   if (upCount(S) === 0) S.stats.bare++; // left without installing a single upgrade
   S.points += 1; S.power += g; S.runs++;
   S.ore = 0; S.total = 0; S.owned = {}; S.ups = {};
+  S.rival.share = 0; // a new belt, a clean slate
   return g;
 }
 

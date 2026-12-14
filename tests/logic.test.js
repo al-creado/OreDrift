@@ -1598,6 +1598,79 @@ describe('SIPHON state', () => {
   });
 });
 
+describe('SIPHON', () => {
+  const unlocked = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 40, laser: 30 }; return S; };
+
+  it('does nothing before the first relocation, and costs nothing at share 0', () => {
+    const S = L.fresh(0); S.rival.share = 0.3;
+    expect(L.rivalActive(S)).toBe(false);
+    expect(L.rivalMult(S)).toBe(1);
+    expect(L.rivalMult(unlocked())).toBe(1);
+  });
+
+  it('trims output and taps by share / 3, so at most 10%', () => {
+    const S = unlocked(), clean = L.ops(S), cleanTap = L.tapValue(S, 0, 0);
+    S.rival.share = 0.3;
+    expect(L.rivalMult(S)).toBeCloseTo(0.9, 10);
+    expect(L.ops(S)).toBeCloseTo(clean * 0.9, 6);
+    expect(L.tapValue(S, 0, 0)).toBeCloseTo(cleanTap * 0.9, 6);
+    S.rival.share = 0.14;
+    expect(L.rivalMult(S)).toBeCloseTo(1 - 0.14 / 3, 10);
+  });
+
+  it('grows one point per ten minutes of active play and stops at the cap', () => {
+    const S = unlocked();
+    L.growRival(S, 600);
+    expect(S.rival.share).toBeCloseTo(0.01, 10);
+    for (let i = 0; i < 100; i++) L.growRival(S, 60); // another 6000 s
+    expect(S.rival.share).toBeCloseTo(0.11, 8);
+    L.growRival(S, 1e9);
+    expect(S.rival.share).toBe(0.3);
+  });
+
+  it('does not grow before the first relocation or for no time', () => {
+    const early = L.fresh(0); L.growRival(early, 6000);
+    expect(early.rival.share).toBe(0);
+    const S = unlocked(); L.growRival(S, 0); L.growRival(S, -5);
+    expect(S.rival.share).toBe(0);
+  });
+
+  it('hiring security cuts 5 points for 15 minutes of output, and counts', () => {
+    const S = unlocked(); S.rival.share = 0.2; S.ore = 1e12;
+    const cost = L.securityCost(S);
+    expect(cost).toBeGreaterThanOrEqual(300);
+    const r = L.hireSecurity(S);
+    expect(r).toMatchObject({ ok: true, cost, cut: 0.05 });
+    expect(S.rival.share).toBeCloseTo(0.15, 10);
+    expect(S.ore).toBe(1e12 - cost);
+    expect(S.stats.siphonCuts).toBe(1);
+  });
+
+  it('refuses to hire security without the ore, at share 0 or before the first relocation', () => {
+    const poor = unlocked(); poor.rival.share = 0.2; poor.ore = 0;
+    expect(L.hireSecurity(poor).ok).toBe(false);
+    expect(poor.rival.share).toBe(0.2);
+    const clean = unlocked(); clean.ore = 1e12;
+    expect(L.hireSecurity(clean).ok).toBe(false);
+    expect(clean.ore).toBe(1e12);
+    const early = L.fresh(0); early.rival.share = 0.2; early.ore = 1e12;
+    expect(L.hireSecurity(early).ok).toBe(false);
+    expect(early.ore).toBe(1e12);
+  });
+
+  it('never cuts below 0', () => {
+    const S = unlocked(); S.rival.share = 0.02; S.ore = 1e12;
+    expect(L.hireSecurity(S)).toMatchObject({ ok: true, cut: 0.02 });
+    expect(S.rival.share).toBe(0);
+  });
+
+  it('is reset by relocating', () => {
+    const S = unlocked(); S.rival.share = 0.25; S.total = 5e6;
+    expect(L.relocate(S)).toBeGreaterThan(0);
+    expect(S.rival.share).toBe(0);
+  });
+});
+
 describe('expedition state', () => {
   it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
     const S = L.fresh(0);
