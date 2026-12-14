@@ -73,15 +73,15 @@
         <section class="scroll" id="tab-goals" role="tabpanel" aria-label="Goals" hidden>
           <div class="in list">
             <div class="sect" id="event-sect">
-              <div class="row"><h2 id="ev-name"></h2><span class="label" id="ev-time"></span></div>
-              <p class="note" id="ev-desc"></p>
+              <div class="row"><span id="ev-name"></span><div class="chips"><span id="ev-time"></span><button class="qbtn" id="ev-help-btn" type="button" aria-label="What does this event do?" aria-expanded="false"></button></div></div>
+              <div class="chips" id="ev-fx" role="group"></div>
+              <p class="vhelp" id="ev-desc" hidden></p>
             </div>
             <div class="sect">
-              <div class="row"><h2>Daily supply drop</h2><span class="supmeta"><span class="streakflame" id="supflame" hidden></span><span class="label" id="supweek"></span></span></div>
+              <div class="row"><h2>Supply drop</h2><span class="supmeta"><span class="streakflame" id="supflame" hidden></span><span id="supweek"></span></span></div>
               <div class="dots" id="dots" role="img" aria-label="Seven day supply streak"></div>
-              <p class="note" id="supnote"></p>
-              <p class="note" id="supskin"></p>
-              <button class="btn primary" id="supply-btn" type="button">Claim</button>
+              <div class="chips spread" id="sup-chips" role="group"></div>
+              <button class="btn primary stack" id="supply-btn" type="button"></button>
             </div>
             <div class="sect">
               <div class="row"><h2>Daily missions</h2><span class="label" id="reset"></span></div>

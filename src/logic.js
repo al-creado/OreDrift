@@ -708,6 +708,13 @@ export function nextEvent(date) {
   }
   return null;
 }
+/** What an event does, as short chips: [{ icon, label }]. */
+export function eventEffects(e) {
+  const out = [];
+  if (e.flyerRate > 1) out.push({ icon: 'comet', label: '×' + e.flyerRate + ' flyers' });
+  if (e.cometMult > 1) out.push({ icon: 'ore', label: '×' + e.cometMult + ' comet ore' });
+  return out;
+}
 export const flyerRate = (date) => (activeEvent(date) || { flyerRate: 1 }).flyerRate;
 export const cometMult = (date) => (activeEvent(date) || { cometMult: 1 }).cometMult;
 

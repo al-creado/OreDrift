@@ -1817,6 +1817,24 @@ describe('SIPHON security pricing', () => {
   });
 });
 
+describe('eventEffects', () => {
+  const ev = (id) => L.EVENTS.find((e) => e.id === id);
+
+  it('says what each event does as short chips', () => {
+    expect(L.eventEffects(ev('meteor'))).toEqual([{ icon: 'comet', label: '×2 flyers' }]);
+    expect(L.eventEffects(ev('rich'))).toEqual([{ icon: 'ore', label: '×2 comet ore' }]);
+  });
+
+  it('lists both effects when an event has both, and none when it changes nothing', () => {
+    expect(L.eventEffects({ flyerRate: 3, cometMult: 2 })).toEqual([{ icon: 'comet', label: '×3 flyers' }, { icon: 'ore', label: '×2 comet ore' }]);
+    expect(L.eventEffects({ flyerRate: 1, cometMult: 1 })).toEqual([]);
+  });
+
+  it('gives every event at least one effect', () => {
+    for (const e of L.EVENTS) expect(L.eventEffects(e).length, e.id).toBeGreaterThan(0);
+  });
+});
+
 describe('upEffect', () => {
   const eff = (id) => L.upEffect(UPS.find((u) => u.id === id));
 

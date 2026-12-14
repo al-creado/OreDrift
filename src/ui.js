@@ -543,6 +543,7 @@ export function createUI(h) {
     const dots = $('dots'); dots.textContent = ''; G.dots = [];
     for (let i = 1; i <= 7; i++) {
       const d = document.createElement('span'); d.className = 'dot'; d.textContent = String(i);
+      if (i === 7) d.insertAdjacentHTML('beforeend', '<i title="Day 7 adds a bonus boost">' + icon('bolt', 12) + '</i>'); // the seventh day carries the bonus boost
       dots.appendChild(d); G.dots.push(d);
     }
     const host = $('missions'); host.textContent = ''; G.m = [];
@@ -575,6 +576,8 @@ export function createUI(h) {
       cd.appendChild(d); G.cache.push(d);
     }
     $('supply-btn').addEventListener('click', () => h.onClaimSupply());
+    $('ev-help-btn').innerHTML = icon('help', 16);
+    $('ev-help-btn').addEventListener('click', () => { const open = $('ev-desc').hidden; $('ev-desc').hidden = !open; $('ev-help-btn').setAttribute('aria-expanded', String(open)); });
     $('ach-claim').addEventListener('click', () => h.onClaimAch(null));
     $('cache-btn').addEventListener('click', () => h.onClaimChest());
   }
@@ -688,24 +691,34 @@ export function createUI(h) {
     const can = L.canSupply(s, date), cyc = L.supplyCycle(s, date), f = L.supplyFactor(L.nextStreak(s, date));
     G.dots.forEach((d, i) => { d.classList.toggle('on', i < cyc.filled); d.classList.toggle('next', can && i === cyc.nextDay - 1); });
     $('dots').setAttribute('aria-label', 'Supply streak, week ' + cyc.week + ': ' + cyc.filled + ' of 7 days');
-    setText($('supweek'), 'Week ' + cyc.week);
+    setHtml($('supweek'), chip('', 'Week ' + cyc.week, 'dim'));
     const run = L.shownStreak(s, date), fl = $('supflame'), tier = L.streakTier(run);
     fl.hidden = run < 1;
     if (run >= 1) {
       if (fl.dataset.n !== String(run)) { fl.dataset.n = String(run); fl.innerHTML = icon('flame', 18) + '<span>' + run + '</span>'; }
       fl.dataset.tier = String(tier); fl.title = run + '-day streak'; fl.setAttribute('aria-label', run + '-day streak');
     }
-    const nk = L.nextStreakSkin(s);
-    setText($('supskin'), nk ? 'Next streak skin: ' + nk.name + ' at ' + nk.streak + ' days. Your best: ' + s.stats.best + '.' : 'Every streak skin is unlocked.');
-    setText($('supnote'), can
-      ? 'Day ' + cyc.nextDay + ' pays ×' + f + (cyc.week > 1 ? ' (the top rate)' : '') + ', about ' + L.fmt(L.supplyReward(s, date)) + ' t' + (cyc.nextDay === 7 ? ', plus a ' + L.SUPPLY_WEEK_BOOST_SECONDS + '\u00a0s ×' + FRENZY_MULT + ' boost' : '') + '. Miss a day and the streak starts over.'
-      : 'Collected for today. Streak: ' + s.streak + (s.streak === 1 ? ' day. ' : ' days. ') + (cyc.filled === 7 ? 'Week ' + cyc.week + ' complete! A new week starts tomorrow.' : cyc.week > 1 || s.streak >= 6 ? 'Day 7 of each week adds a ' + L.SUPPLY_WEEK_BOOST_SECONDS + '\u00a0s ×' + FRENZY_MULT + ' boost.' : 'Come back tomorrow for a bigger drop.'));
-    const ev = L.activeEvent(date), nx_ = ev ? null : L.nextEvent(date), es = $('event-sect');
+    const nk = L.nextStreakSkin(s), reward = L.supplyReward(s, date);
+    const label = (can
+      ? 'Day ' + cyc.nextDay + ' pays ×' + f + (cyc.week > 1 ? ' (the top rate)' : '') + ', about ' + L.fmt(reward) + ' t' + (cyc.nextDay === 7 ? ', plus a ' + L.SUPPLY_WEEK_BOOST_SECONDS + ' second ×' + FRENZY_MULT + ' boost' : '') + '. Miss a day and the streak starts over.'
+      : 'Collected for today. Streak: ' + s.streak + (s.streak === 1 ? ' day. ' : ' days. ') + (cyc.filled === 7 ? 'Week ' + cyc.week + ' complete! A new week starts tomorrow.' : cyc.week > 1 || s.streak >= 6 ? 'Day 7 of each week adds a ' + L.SUPPLY_WEEK_BOOST_SECONDS + ' second ×' + FRENZY_MULT + ' boost.' : 'Come back tomorrow for a bigger drop.'))
+      + ' ' + (nk ? 'Next streak skin: ' + nk.name + ' at ' + nk.streak + ' days. Your best: ' + s.stats.best + '.' : 'Every streak skin is unlocked.');
+    setHtml($('sup-chips'), (can ? chip('ore', '×' + f) + (cyc.nextDay === 7 ? chip('bolt', '×' + FRENZY_MULT + ' · ' + L.SUPPLY_WEEK_BOOST_SECONDS + 's') : '') : (cyc.filled === 7 ? chip('check', 'Week ' + cyc.week + ' done') : chip('check', 'Collected', 'dim')))
+      + (nk ? chip('flame', nk.streak + 'd · ' + nk.name, 'dim') : chip('star', 'all skins', 'dim')));
+    $('sup-chips').setAttribute('aria-label', label);
+    const ev = L.activeEvent(date), nx_ = ev ? null : L.nextEvent(date), es = $('event-sect'), shown = ev || nx_;
     es.classList.toggle('on', !!ev);
-    if (ev) { setText($('ev-name'), ev.name); setText($('ev-time'), 'Ends in ' + leftText(ev.endsAt - date.getTime())); setText($('ev-desc'), ev.desc); }
-    else if (nx_) { setText($('ev-name'), 'Next: ' + nx_.name); setText($('ev-time'), 'In ' + leftText(nx_.startsAt - date.getTime())); setText($('ev-desc'), nx_.desc); }
-    es.hidden = !ev && !nx_;
-    const sb = $('supply-btn'); sb.disabled = !can; setText(sb, can ? 'Claim ' + L.fmt(L.supplyReward(s, date)) : 'Collected');
+    es.hidden = !shown;
+    if (shown) {
+      setHtml($('ev-name'), chip('star', (ev ? '' : 'Next: ') + shown.name, ev ? 'hot' : 'dim', 16));
+      setHtml($('ev-time'), chip('clock', (ev ? '' : 'in ') + leftText((ev ? ev.endsAt - date.getTime() : nx_.startsAt - date.getTime())), 'dim'));
+      setHtml($('ev-fx'), L.eventEffects(shown).map((x) => chip(x.icon, x.label)).join(''));
+      $('ev-fx').setAttribute('aria-label', shown.name + ' ' + (ev ? 'ends in ' + leftText(ev.endsAt - date.getTime()) : 'starts in ' + leftText(nx_.startsAt - date.getTime())) + '. ' + shown.desc);
+      setText($('ev-desc'), shown.desc);
+    }
+    const sb = $('supply-btn'); sb.disabled = !can;
+    setHtml(sb, can ? '<span class="bn">Claim</span><span class="bc">' + icon('ore', 14) + L.fmt(reward) + '</span>' : '<span class="bn">' + icon('check', 18) + '</span>');
+    sb.setAttribute('aria-label', can ? 'Claim the supply drop, ' + L.fmt(reward) + ' ore' : 'Collected for today');
 
     const mid = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     const left = Math.max(0, Math.floor((mid - date) / 60000));
