@@ -208,7 +208,6 @@ export function createUI(h) {
     });
     const opt = (sel, v, html) => { $(sel).querySelector('[data-v="' + v + '"]').innerHTML = html; };
     opt('xp-where', 'open', icon('stars', 26) + 'Open space');
-    opt('xp-where', 'contested', icon('vortex', 26) + 'Contested' + chip('ore', '-' + Math.round((1 - RIVAL.contestedPay) * 100) + '%', 'dim', 12));
     opt('xp-risk', 'safe', icon('shield', 26) + 'Safe');
     opt('xp-risk', 'risky', icon('die', 26) + 'Risky<span class="lostbadge">' + Math.round(TRIP_RISKY.loseChance * 100) + '% lost</span>');
     opt('xp-bias', 'ore', icon('ore', 26) + 'Ore');
@@ -250,6 +249,10 @@ export function createUI(h) {
       c.root.setAttribute('aria-label', t.name + ', ' + t.hours + ' hours, about ' + L.fmt(r.ore) + ' ore and ' + r.data + ' research data');
     });
     const mark = (sel, fn) => $(sel).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(fn(b.dataset.v))));
+    // Contested costs reward (ore and data) and pushes SIPHON back; show both so it can be compared with Hire (shield, cut)
+    const push = Math.round((xpPick.risky ? RIVAL.contestedCut.risky : RIVAL.contestedCut.safe) * 100), pay = Math.round((1 - RIVAL.contestedPay) * 100);
+    setHtml($('xp-where').querySelector('[data-v="contested"]'), icon('vortex', 26) + 'Contested<span class="chips">' + chip('shield', '-' + push + '%', '', 12)
+      + '<span class="chip dim">' + icon('ore', 12) + icon('data', 12) + '-' + pay + '%</span></span>');
     mark('xp-where', (v) => (v === 'contested') === xpPick.contested);
     mark('xp-risk', (v) => (v === 'risky') === xpPick.risky);
     mark('xp-bias', (v) => v === xpPick.bias);

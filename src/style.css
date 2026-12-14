@@ -339,3 +339,21 @@ html.retro::after { content: ''; position: fixed; inset: 0; z-index: 400; pointe
 .sendbar { display: grid; gap: 10px; margin-top: 18px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .sendbar .btn { width: 100%; }
 .sendbar .btn:disabled { opacity: .6; }
+
+/* ---------- fixes from review: big fonts, 8-bit mode, touch size ---------- */
+.vcard h3 { overflow-wrap: anywhere; }
+html.retro .vcard h3 { font-size: .95rem; }
+.vcol { position: relative; width: 56px; height: 56px; }
+.qbadge { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.qbadge::before { content: ''; position: absolute; inset: -12px; } /* a 48 px touch area around a 24 px badge */
+.qbadge svg { width: 14px; height: 14px; }
+.qbtn { width: 44px; height: 44px; }
+.ticks { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ticks span { min-width: 0; text-align: center; }
+.ticks span:first-child { text-align: left; }
+.ticks span:last-child { text-align: right; }
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opt { grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+.tile .chips, .opt button .chips { justify-content: center; width: 100%; }
+.tile .chip, .opt button .chip { max-width: 100%; white-space: normal; justify-content: center; }
+.tile { padding: 10px 4px; }
