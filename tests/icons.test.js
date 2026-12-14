@@ -3,7 +3,7 @@ import { icon, chip } from '../src/icons.js';
 
 describe('icons', () => {
   it('every new icon name renders an svg', () => {
-    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star']) {
+    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star', 'link']) {
       const s = icon(n);
       expect(s, n).toContain('<svg');
       expect(s, n).toContain('viewBox="0 0 24 24"');

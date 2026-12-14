@@ -333,6 +333,13 @@ export function wearSkin(S, slot, id) {
 /* ---------- commendations ---------- */
 export const fleetCount = (S) => GENS.reduce((a, g) => a + own(S, g.id), 0);
 export const kindCount = (S) => GENS.filter((g) => own(S, g.id) > 0).length;
+/** What an upgrade does, as an icon kind and a short label: { kind: 'tap' | 'fleet' | 'link', label }. Each upgrade has exactly one effect. */
+export function upEffect(u) {
+  if (u.tap) return { kind: 'tap', label: '×' + u.tap };
+  if (u.prod) return { kind: 'fleet', label: '×' + u.prod };
+  return { kind: 'link', label: '+' + Math.round(u.link * 100) + '% of t/s' };
+}
+
 export const upCount = (S) => UPS.filter((u) => S.ups[u.id]).length;
 
 export const maxVessel = (S) => GENS.reduce((m, g) => Math.max(m, own(S, g.id)), 0);

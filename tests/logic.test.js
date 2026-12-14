@@ -1817,6 +1817,36 @@ describe('SIPHON security pricing', () => {
   });
 });
 
+describe('upEffect', () => {
+  const eff = (id) => L.upEffect(UPS.find((u) => u.id === id));
+
+  it('says what each upgrade does as a kind and a short label', () => {
+    expect(eff('bits')).toEqual({ kind: 'tap', label: '×2' });
+    expect(eff('hammer')).toEqual({ kind: 'tap', label: '×3' });
+    expect(eff('pulse')).toEqual({ kind: 'tap', label: '×5' });
+    expect(eff('singular')).toEqual({ kind: 'tap', label: '×10' });
+    expect(eff('tune1')).toEqual({ kind: 'fleet', label: '×1.25' });
+    expect(eff('tune2')).toEqual({ kind: 'fleet', label: '×1.5' });
+    expect(eff('tune3')).toEqual({ kind: 'fleet', label: '×2' });
+    expect(eff('tune5')).toEqual({ kind: 'fleet', label: '×2.5' });
+    expect(eff('tune7')).toEqual({ kind: 'fleet', label: '×4' });
+    expect(eff('uplink')).toEqual({ kind: 'link', label: '+5% of t/s' });
+    expect(eff('uplink2')).toEqual({ kind: 'link', label: '+10% of t/s' });
+    expect(eff('uplink3')).toEqual({ kind: 'link', label: '+25% of t/s' });
+  });
+
+  it('covers every upgrade with exactly one effect and a non-empty label', () => {
+    for (const u of UPS) {
+      const e = L.upEffect(u);
+      expect(['tap', 'fleet', 'link'], u.id).toContain(e.kind);
+      expect(e.label.length, u.id).toBeGreaterThan(1);
+      expect(e.label, u.id).not.toContain('undefined');
+      expect(e.label, u.id).not.toContain('NaN');
+      expect([u.tap, u.prod, u.link].filter(Boolean), u.id).toHaveLength(1); // the helper's one-effect assumption holds for the data
+    }
+  });
+});
+
 describe('vesselRing', () => {
   const ring = (n) => { const S = L.fresh(0); if (n) S.owned = { drone: n }; return L.vesselRing(S, GENS[0]); };
 
