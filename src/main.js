@@ -86,7 +86,7 @@ function tick(now) {
   const dt = (now - lastT) / 1000;
   lastT = now;
   if (dt <= 0) return;
-  if (dt > 60) offline(dt); else { L.gain(S, L.ops(S, now) * dt); L.trackPlay(S, dt); }
+  if (dt > 60) offline(dt); else { L.gain(S, L.ops(S, now) * dt); L.trackPlay(S, dt); L.growRival(S, dt); } // SIPHON only grows while you play, never while you are away
 }
 
 /* ---------- housekeeping: new day, new commendations ---------- */
@@ -334,12 +334,23 @@ function onStartTrip(pick) {
   return true;
 }
 
+function onHireSecurity() {
+  const r = L.hireSecurity(S);
+  if (!r.ok) {
+    if (S.rival.share > 0) ui.toast('Not enough ore to hire security.', 3000);
+    return;
+  }
+  ui.toast('Security hired for ' + L.fmt(r.cost) + ' t. SIPHON\'s claim fell by ' + Math.round(r.cut * 100) + ' points.', 3500);
+  sounds.buy();
+  refresh(); save();
+}
+
 function onCollectTrip() {
   const r = L.collectTrip(S, Date.now());
   if (!r) return;
   ui.toast(r.lost
     ? 'The crew came back empty-handed. Better luck next trip.'
-    : 'Expedition back: +' + L.fmt(r.ore) + ' t and ' + r.data + ' research data.', 4500);
+    : 'Expedition back: +' + L.fmt(r.ore) + ' t and ' + r.data + ' research data.' + (r.cut > 0 ? ' SIPHON\'s claim fell by ' + Math.round(r.cut * 100) + ' points.' : ''), 4500);
   if (!r.lost) sounds.claim();
   refresh(); save();
 }
@@ -493,7 +504,7 @@ async function boot() {
   ui = createUI({
     getState: () => S,
     retroLeft: () => retroLeft(Date.now()),
-    onBuy, onBuyUp, onClaimMission, onClaimWeekly, onSwapMission, onSwapWeekly, rewardsOpen, onClaimChest, onClaimSupply, onStartTrip, onCollectTrip, onClaimAch, onBuySkin, onWearSkin, onTutorialDone, onRelocate, onWipe, onToggleSound, onToggleHaptics, onToggleMusic,
+    onBuy, onBuyUp, onClaimMission, onClaimWeekly, onSwapMission, onSwapWeekly, rewardsOpen, onClaimChest, onClaimSupply, onStartTrip, onCollectTrip, onHireSecurity, onClaimAch, onBuySkin, onWearSkin, onTutorialDone, onRelocate, onWipe, onToggleSound, onToggleHaptics, onToggleMusic,
     onOpenJournal: () => { S.journalSeen = L.journalCount(S); save(); refresh(); },
     onToggleNotify: native.isNative() ? onToggleNotify : null,
     onRefresh: refresh,
