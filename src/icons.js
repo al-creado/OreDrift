@@ -14,9 +14,28 @@ const PATHS = {
   flame: '<path d="M12 2.6c.9 3.1 4.6 5.2 4.6 9.5a4.6 4.6 0 0 1-9.2 0c0-1.9.9-3.3 1.8-4.2.1 1.4.8 2.2 1.7 2.4C10.2 7.4 10.5 4.7 12 2.6z"/>',
   // a bag
   shop: '<path d="M5 8h14l-1.1 12H6.1L5 8z"/><path d="M9 8V6.4a3 3 0 0 1 6 0V8"/>',
+  // an ore gem
+  ore: '<path d="M12 3l7 6-7 12L5 9z"/><path d="M5 9h14M9.5 9L12 3l2.5 6M9.5 9L12 21l2.5-12"/>',
+  // research data: a hexagon with a core
+  data: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="2.4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  // a die, for a risky trip
+  die: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 015 .6c0 1.7-2.6 2-2.6 3.6M12 17.2h.01"/>',
+  // a swirl: SIPHON, and the contested sector
+  vortex: '<path d="M20 12a8 8 0 11-8-8c3 0 5 2 5 4.5S15 12 12.5 12 9 10.5 9.5 9"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  crate: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  stars: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="2"/>',
+  scale: '<path d="M12 4v16M6 20h12M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 005 0zM19 8l-2.5 6a3 3 0 005 0z"/>',
   // an asteroid with a tap ripple
   tap: '<path d="M6.5 6l5.5-2.5 5.5 2.5 2 5-2.5 5.5-5.5 2-5-2.5L4.5 11z"/><circle cx="10" cy="10.5" r="1.2"/><circle cx="14.2" cy="14.4" r="1.7"/>',
 };
 
 export const icon = (name, size = 26) =>
   '<svg class="ico" viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + PATHS[name] + '</svg>';
+
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** A small pill with an icon and a value: chip('ore', '+296M'). `cls` adds a modifier like 'dim'. */
+export const chip = (name, text = '', cls = '', size = 14) =>
+  '<span class="chip' + (cls ? ' ' + cls : '') + '">' + (name ? icon(name, size) : '') + esc(text) + '</span>';
