@@ -223,32 +223,29 @@
     <div class="journal" id="xp-panel" role="dialog" aria-modal="true" aria-label="Expeditions" hidden>
       <div class="jhead"><h2>Expeditions</h2><button class="jx" id="xp-close" type="button" aria-label="Close expeditions">✕</button></div>
       <div class="jbody">
-        <p class="note" style="margin-top:0">Send the crew out for ore and research data. Research arrives in a later update.</p>
-        <div class="row"><span class="label">Research data</span><span class="pts" id="xp-data">0</span></div>
-        <h3 class="grp">Where to?</h3>
-        <div class="seg xpseg" id="xp-where" role="group" aria-label="Where to">
-          <button type="button" data-v="open" aria-pressed="true">Open space</button>
-          <button type="button" data-v="contested" aria-pressed="false">Contested sector</button>
+        <div class="row"><span id="xp-data"></span><button class="qbtn" id="xp-help-btn" type="button" aria-label="How expeditions work" aria-expanded="false"></button></div>
+        <p class="vhelp" id="xp-help" hidden>Send the crew out for ore and research data. Risky pays more, but the crew may come back empty-handed. Contested pays less, but pushes SIPHON back. Nothing you own is ever lost. Research data can be spent in a later update.</p>
+        <h3 class="xlab">Where</h3>
+        <div class="opt" id="xp-where" role="group" aria-label="Where to" style="--n:2">
+          <button type="button" data-v="open" aria-pressed="true"></button>
+          <button type="button" data-v="contested" aria-pressed="false"></button>
         </div>
-        <p class="note" id="xp-wherenote"></p>
-        <h3 class="grp">1. Pick a trip</h3>
-        <div class="list" id="xp-trips"></div>
-        <h3 class="grp">2. Safe or risky</h3>
-        <div class="seg xpseg" id="xp-risk" role="group" aria-label="Safe or risky">
-          <button type="button" data-v="safe" aria-pressed="true">Safe ×1.0</button>
-          <button type="button" data-v="risky" aria-pressed="false">Risky ×1.6</button>
+        <h3 class="xlab">Trip</h3>
+        <div class="tiles" id="xp-trips" role="group" aria-label="Trip"></div>
+        <h3 class="xlab">Risk</h3>
+        <div class="opt" id="xp-risk" role="group" aria-label="Safe or risky" style="--n:2">
+          <button type="button" data-v="safe" aria-pressed="true"></button>
+          <button type="button" data-v="risky" aria-pressed="false"></button>
         </div>
-        <p class="note" id="xp-risknote"></p>
-        <h3 class="grp">3. What to bring back</h3>
-        <div class="seg xpseg" id="xp-bias" role="group" aria-label="What to bring back">
-          <button type="button" data-v="ore" aria-pressed="false">More ore</button>
-          <button type="button" data-v="balanced" aria-pressed="true">Balanced</button>
-          <button type="button" data-v="data" aria-pressed="false">More data</button>
+        <h3 class="xlab">Bring back</h3>
+        <div class="opt" id="xp-bias" role="group" aria-label="What to bring back" style="--n:3">
+          <button type="button" data-v="ore" aria-pressed="false"></button>
+          <button type="button" data-v="balanced" aria-pressed="true"></button>
+          <button type="button" data-v="data" aria-pressed="false"></button>
         </div>
-        <div class="sect xp-send">
-          <div class="row"><span class="label">Returns in</span><span class="pts" id="xp-eta"></span></div>
-          <p class="note" id="xp-sum"></p>
-          <button class="btn primary" id="xp-go" type="button">Send expedition</button>
+        <div class="sendbar xp-send">
+          <div class="chips spread" id="xp-sum"></div>
+          <button class="btn primary" id="xp-go" type="button">Send</button>
         </div>
       </div>
     </div>

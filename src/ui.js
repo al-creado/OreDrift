@@ -197,19 +197,28 @@ export function createUI(h) {
   /* ---------- expeditions: a card on the Fleet tab and a panel to plan a trip ---------- */
   const xpPick = { trip: 'sweep', risky: false, bias: 'balanced', contested: false };
   const xpTripEls = {};
+  const TRIP_SHORT = { survey: 'Survey', sweep: 'Sweep', haul: 'Haul' };
   function buildXp() {
     const host = $('xp-trips'); host.textContent = '';
     TRIPS.forEach((t) => {
-      const el = document.createElement('article'); el.className = 'card up xp-trip';
-      el.innerHTML = '<div class="info"><h3 class="name"></h3><p class="desc"></p></div><button class="buy" type="button"><span class="bn">Pick</span></button>';
-      el.querySelector('.name').textContent = t.name;
-      const c = { root: el, desc: el.querySelector('.desc'), btn: el.querySelector('.buy'), bn: el.querySelector('.bn') };
-      c.btn.addEventListener('click', () => { xpPick.trip = t.id; updateXpPanel(S()); });
-      host.appendChild(el); xpTripEls[t.id] = c;
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'tile';
+      el.innerHTML = icon('fleet', 28) + '<b>' + (TRIP_SHORT[t.id] || t.name) + '</b><span class="chips"></span>';
+      el.addEventListener('click', () => { xpPick.trip = t.id; updateXpPanel(S()); });
+      host.appendChild(el); xpTripEls[t.id] = { root: el, chips: el.querySelector('.chips') };
     });
+    const opt = (sel, v, html) => { $(sel).querySelector('[data-v="' + v + '"]').innerHTML = html; };
+    opt('xp-where', 'open', icon('stars', 26) + 'Open space');
+    opt('xp-where', 'contested', icon('vortex', 26) + 'Contested' + chip('ore', '-' + Math.round((1 - RIVAL.contestedPay) * 100) + '%', 'dim', 12));
+    opt('xp-risk', 'safe', icon('shield', 26) + 'Safe');
+    opt('xp-risk', 'risky', icon('die', 26) + 'Risky<span class="lostbadge">' + Math.round(TRIP_RISKY.loseChance * 100) + '% lost</span>');
+    opt('xp-bias', 'ore', icon('ore', 26) + 'Ore');
+    opt('xp-bias', 'balanced', icon('scale', 26) + 'Mix');
+    opt('xp-bias', 'data', icon('data', 26) + 'Data');
     $('xp-risk').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.risky = b.dataset.v === 'risky'; updateXpPanel(S()); }));
     $('xp-bias').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.bias = b.dataset.v; updateXpPanel(S()); }));
     $('xp-where').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { xpPick.contested = b.dataset.v === 'contested'; updateXpPanel(S()); }));
+    $('xp-help-btn').innerHTML = icon('help', 16);
+    $('xp-help-btn').addEventListener('click', () => { const open = $('xp-help').hidden; $('xp-help').hidden = !open; $('xp-help-btn').setAttribute('aria-expanded', String(open)); });
     $('rv-btn').addEventListener('click', () => h.onHireSecurity());
     $('rv-ico').innerHTML = icon('vortex', 28); $('rv-help-btn').innerHTML = icon('help', 16);
     $('rv-help-btn').addEventListener('click', () => { const open = $('rv-help').hidden; $('rv-help').hidden = !open; $('rv-help-btn').setAttribute('aria-expanded', String(open)); });
@@ -236,24 +245,19 @@ export function createUI(h) {
     const away = !!s.expedition;
     TRIPS.forEach((t) => {
       const c = xpTripEls[t.id], r = L.tripReward(s, t, xpPick.risky, xpPick.bias, xpPick.contested), on = xpPick.trip === t.id;
-      setText(c.desc, t.hours + ' h · about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data');
-      c.root.classList.toggle('picked', on); c.btn.classList.toggle('can', on); setText(c.bn, on ? 'Picked' : 'Pick');
+      setHtml(c.chips, chip('clock', t.hours + 'h', 'dim') + chip('ore', L.fmt(r.ore)) + chip('data', String(r.data)));
+      c.root.setAttribute('aria-pressed', String(on));
+      c.root.setAttribute('aria-label', t.name + ', ' + t.hours + ' hours, about ' + L.fmt(r.ore) + ' ore and ' + r.data + ' research data');
     });
-    $('xp-risk').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'risky') === xpPick.risky)));
-    $('xp-bias').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === xpPick.bias)));
-    $('xp-where').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'contested') === xpPick.contested)));
-    const cutPts = (xpPick.risky ? RIVAL.contestedCut.risky : RIVAL.contestedCut.safe) * 100;
-    setText($('xp-wherenote'), xpPick.contested
-      ? 'Contested sector: about ' + Math.round(RIVAL.contestedPay * 100) + '% of the reward, and SIPHON\'s claim falls ' + cutPts + ' points if the crew returns.'
-      : 'Open space: the full reward, and SIPHON is left alone.');
-    const trip = L.tripById(xpPick.trip), r = L.tripReward(s, trip, xpPick.risky, xpPick.bias, xpPick.contested), pctLoss = Math.round(TRIP_RISKY.loseChance * 100);
-    setText($('xp-data'), String(s.data));
-    setText($('xp-risknote'), xpPick.risky
-      ? 'Risky: ' + pctLoss + '% chance the crew returns empty-handed. Nothing you own is ever lost.'
-      : 'Safe: the crew always comes back with the full reward.');
-    setText($('xp-eta'), trip.hours + ' h');
-    setText($('xp-sum'), (xpPick.risky ? 'Risky ' : 'Safe ') + trip.name.toLowerCase() + ': about ' + L.fmt(r.ore) + ' t + ' + r.data + ' data' + (xpPick.risky ? ', or nothing (' + pctLoss + '%).' : '.'));
-    const go = $('xp-go'); go.disabled = away; setText(go, away ? 'A trip is already out' : 'Send expedition');
+    const mark = (sel, fn) => $(sel).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(fn(b.dataset.v))));
+    mark('xp-where', (v) => (v === 'contested') === xpPick.contested);
+    mark('xp-risk', (v) => (v === 'risky') === xpPick.risky);
+    mark('xp-bias', (v) => v === xpPick.bias);
+    const trip = L.tripById(xpPick.trip), r = L.tripReward(s, trip, xpPick.risky, xpPick.bias, xpPick.contested);
+    setHtml($('xp-data'), chip('data', s.data + ' data', '', 16));
+    setHtml($('xp-sum'), chip('clock', trip.hours + ' h', '', 16) + chip('ore', L.fmt(r.ore), '', 16) + chip('data', String(r.data), '', 16) + (xpPick.risky ? chip('die', Math.round(TRIP_RISKY.loseChance * 100) + '%', 'dim', 16) : ''));
+    const go = $('xp-go'); go.disabled = away; setText(go, away ? 'Out' : 'Send');
+    go.setAttribute('aria-label', away ? 'A trip is already out' : 'Send expedition');
   }
   function updateRival(s) {
     const sect = $('rv-sect'), on = L.rivalActive(s);
