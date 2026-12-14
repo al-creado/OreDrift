@@ -34,6 +34,12 @@ const PATHS = {
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z"/>',
   // a chain link: an uplink
   link: '<path d="M10 14a4 4 0 005.7 0l2.8-2.8a4 4 0 00-5.7-5.7L11.7 6.6"/><path d="M14 10a4 4 0 00-5.7 0l-2.8 2.8a4 4 0 005.7 5.7l1.1-1.1"/>',
+  cart: '<path d="M3 4h2l2.4 10.5h9.6L19 7H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  comet: '<circle cx="16.5" cy="7.5" r="3.2"/><path d="M14 10L4 20M12.5 8.5L5 14M15.5 12.5L10 20"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  next: '<path d="M5 12h13M13 6l6 6-6 6"/>',
   // an asteroid with a tap ripple
   tap: '<path d="M6.5 6l5.5-2.5 5.5 2.5 2 5-2.5 5.5-5.5 2-5-2.5L4.5 11z"/><circle cx="10" cy="10.5" r="1.2"/><circle cx="14.2" cy="14.4" r="1.7"/>',
 };
@@ -45,3 +51,6 @@ const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** A small pill with an icon and a value: chip('ore', '+296M'). `cls` adds a modifier like 'dim'. */
 export const chip = (name, text = '', cls = '', size = 14) =>
   '<span class="chip' + (cls ? ' ' + cls : '') + '">' + (name ? icon(name, size) : '') + esc(text) + '</span>';
+
+/** The icon for each mission type (daily and weekly): tap, mine ore, hire vessels, catch flyers, finish daily missions. */
+export const MISSION_ICON = { tap: 'tap', mine: 'ore', buy: 'cart', comet: 'comet', daily: 'crate' };

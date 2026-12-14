@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { icon, chip } from '../src/icons.js';
+import { icon, chip, MISSION_ICON } from '../src/icons.js';
+import { MISSION_TYPES } from '../src/data.js';
+import { WEEKLY_TYPES } from '../src/logic.js';
 
 describe('icons', () => {
   it('every new icon name renders an svg', () => {
-    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star', 'link']) {
+    for (const n of ['ore', 'data', 'clock', 'shield', 'die', 'help', 'vortex', 'crate', 'stars', 'scale', 'bolt', 'lock', 'star', 'link', 'cart', 'comet', 'swap', 'check', 'grid', 'next']) {
       const s = icon(n);
       expect(s, n).toContain('<svg');
       expect(s, n).toContain('viewBox="0 0 24 24"');
@@ -27,5 +29,12 @@ describe('icons', () => {
 
   it('chip sizes its icon', () => {
     expect(chip('data', '2', '', 18)).toContain('width="18"');
+  });
+
+  it('gives every mission type, daily and weekly, an icon that exists', () => {
+    for (const t of new Set([...MISSION_TYPES, ...WEEKLY_TYPES])) {
+      expect(MISSION_ICON[t], t).toBeTruthy();
+      expect(icon(MISSION_ICON[t]), t).toContain('<svg');
+    }
   });
 });
