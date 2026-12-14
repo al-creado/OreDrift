@@ -1671,6 +1671,75 @@ describe('SIPHON', () => {
   });
 });
 
+describe('contested sector trips', () => {
+  const HOUR = 3600 * 1000;
+  const fleet = () => { const S = L.fresh(0); S.runs = 1; S.owned = { drone: 40, laser: 30 }; return S; };
+  const pick = (over = {}) => ({ trip: 'sweep', risky: false, bias: 'balanced', contested: true, ...over });
+  const sweep = () => L.tripById('sweep');
+
+  it('pay 75% of the open-space reward in ore and data', () => {
+    const S = fleet(), open = L.tripReward(S, sweep(), false, 'balanced'), c = L.tripReward(S, sweep(), false, 'balanced', true);
+    expect(c.ore).toBe(Math.round(L.minutesOfOre(S, 26, 400) * 0.75));
+    expect(c.data).toBe(Math.max(1, Math.round(5 * 0.75)));
+    expect(c.ore).toBeLessThan(open.ore);
+    expect(L.tripReward(S, sweep(), false, 'balanced', false)).toEqual(open);
+  });
+
+  it('are stored on the trip, and default to open space', () => {
+    const a = fleet(); L.startTrip(a, pick(), 0, 0.9);
+    expect(a.expedition.contested).toBe(true);
+    const b = fleet(); L.startTrip(b, { trip: 'sweep', risky: false, bias: 'balanced' }, 0, 0.9);
+    expect(b.expedition.contested).toBe(false);
+  });
+
+  it('cut SIPHON by 6 points when safe and 10 when risky, on collect', () => {
+    const safe = fleet(); safe.rival.share = 0.2; L.startTrip(safe, pick(), 0, 0.9);
+    const r = L.collectTrip(safe, 4 * HOUR);
+    expect(r.cut).toBeCloseTo(0.06, 10);
+    expect(safe.rival.share).toBeCloseTo(0.14, 10);
+    expect(safe.stats.siphonCuts).toBe(1);
+    const risky = fleet(); risky.rival.share = 0.2; L.startTrip(risky, pick({ risky: true }), 0, 0.9);
+    expect(L.collectTrip(risky, 4 * HOUR).cut).toBeCloseTo(0.10, 10);
+    expect(risky.rival.share).toBeCloseTo(0.10, 10);
+  });
+
+  it('cut nothing when the crew is lost, and pay nothing', () => {
+    const S = fleet(); S.rival.share = 0.2; L.startTrip(S, pick({ risky: true }), 0, 0.1);
+    const r = L.collectTrip(S, 4 * HOUR);
+    expect(r).toMatchObject({ ore: 0, data: 0, lost: true, cut: 0 });
+    expect(S.rival.share).toBe(0.2);
+    expect(S.stats.siphonCuts).toBe(0);
+  });
+
+  it('cut once, even if collected twice, and never below 0', () => {
+    const S = fleet(); S.rival.share = 0.04; L.startTrip(S, pick(), 0, 0.9);
+    expect(L.collectTrip(S, 4 * HOUR).cut).toBeCloseTo(0.04, 10);
+    expect(S.rival.share).toBe(0);
+    expect(L.collectTrip(S, 5 * HOUR)).toBeNull();
+    expect(S.stats.siphonCuts).toBe(1);
+  });
+
+  it('count no cut when SIPHON holds nothing', () => {
+    const S = fleet(); L.startTrip(S, pick(), 0, 0.9);
+    expect(L.collectTrip(S, 4 * HOUR).cut).toBe(0);
+    expect(S.stats.siphonCuts).toBe(0);
+  });
+
+  it('leave open-space trips alone', () => {
+    const S = fleet(); S.rival.share = 0.2; L.startTrip(S, pick({ contested: false }), 0, 0.9);
+    expect(L.collectTrip(S, 4 * HOUR).cut).toBe(0);
+    expect(S.rival.share).toBe(0.2);
+  });
+
+  it('bank at the reduced reward when you relocate, with the share reset and never negative', () => {
+    const S = fleet(); S.rival.share = 0.2; L.startTrip(S, pick(), 0, 0.9); S.total = 5e6;
+    const expected = L.tripReward(S, sweep(), false, 'balanced', true);
+    const r = L.relocateNow(S, 4 * HOUR);
+    expect(r.trip).toMatchObject({ ore: expected.ore, data: expected.data, cut: 0 });
+    expect(S.rival.share).toBe(0);
+  });
+});
+
 describe('expedition state', () => {
   it('fresh state has expedition null, data 0, trips 0, tripsLost 0', () => {
     const S = L.fresh(0);
