@@ -528,6 +528,7 @@ async function boot() {
     fleet: () => S.owned,
     look: () => S.look,
     belt: () => S.runs,
+    rivalShare: () => S.rival.share,
     onCometSpawn: (kind) => (kind === 'ship' ? sounds.shipSpawn() : kind === 'duck' ? sounds.duckSpawn() : sounds.cometSpawn()),
     onCometPing: (kind) => (kind === 'ship' ? sounds.shipPing() : kind === 'duck' ? sounds.duckPing() : sounds.cometPing()),
     onCometMissed: () => { catchRun = 0; }, // letting one pass breaks the run of catches

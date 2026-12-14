@@ -2,7 +2,8 @@
 import { fmt, FIRST_COMET_MS, cometDelayMs, pickFlyer, isDuck } from './logic.js';
 import { GENS, SKINS } from './data.js';
 import { beltFor, allocateShips, skinRockColors } from './belts.js';
-import { drawShip, SHIP_SCALE } from './ships.js';
+import { drawShip, drawSiphonShip, SHIP_SCALE } from './ships.js';
+import { siphonShipCount, reconcileSiphon, stepSiphon, SIPHON_ARRIVE_S, SIPHON_LEAVE_S } from './siphon.js';
 
 const flyerRate = (hooks) => (hooks.flyerRate ? hooks.flyerRate() : 1);
 
@@ -31,6 +32,7 @@ export function createScene(cv, hooks) {
   let retro = false; // 8-bit mode: drawn at a fraction of the screen's resolution, then scaled up with hard pixels
   let rot = 0, pulse = 0, glow = 0.12, tClock = 0;
   let comet = null, nextComet = 0, pingT = 0;
+  const rivalShips = []; // SIPHON's ships: { slot, age, leaving, leaveT }
   const flyerHistory = []; // kinds that appeared recently, so two comets in a row are followed by a supply ship
   const fx = { chips: [], texts: [] };
 
@@ -212,6 +214,30 @@ export function createScene(cv, hooks) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(h); ctx.scale(k, k);
       drawShip(ctx, ships[i], { glow: B.vein, t: tClock + i, reduced: REDUCED, paint });
       ctx.restore();
+    }
+
+    // SIPHON's ships hug the rock and pull ore away along red beams; they fly in as its share grows and flee as it falls.
+    reconcileSiphon(rivalShips, siphonShipCount(hooks.rivalShare ? hooks.rivalShare() : 0));
+    stepSiphon(rivalShips, dt, REDUCED);
+    for (const r of rivalShips) {
+      const dir = r.slot % 2 ? -1 : 1, sp = REDUCED ? 0 : (0.1 + 0.02 * (r.slot % 3)) * dir, ang = tClock * sp + r.slot * 1.05 + 0.5;
+      const rx = base * (1.08 + 0.06 * (r.slot % 3)), ry = rx * 0.62;
+      let x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry, alpha = 1;
+      if (!REDUCED) {
+        const q = r.leaving ? r.leaveT / SIPHON_LEAVE_S : Math.max(0, 1 - r.age / SIPHON_ARRIVE_S), out = q * q * 2.6;
+        alpha = 1 - q; x = cx + (x - cx) * (1 + out); y = cy + (y - cy) * (1 + out);
+      }
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1, ex = cx + dx / l * base * 0.9, ey = cy + dy / l * base * 0.9;
+      ctx.globalAlpha = alpha * 0.55; ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(x, y); ctx.stroke();
+      ctx.fillStyle = ORE; ctx.globalAlpha = alpha;
+      for (let k = 0; k < 3; k++) { // ore chips travelling from the rock to the ship
+        const t = REDUCED ? (k + 1) / 4 : (tClock * 0.7 + k / 3 + r.slot * 0.17) % 1;
+        ctx.fillRect(ex + (x - ex) * t - 1.5, ey + (y - ey) * t - 1.5, 3, 3);
+      }
+      ctx.globalAlpha = alpha; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(cy - y, cx - x)); ctx.scale(k0 * 1.15, k0 * 1.15);
+      drawSiphonShip(ctx, { t: tClock + r.slot, reduced: REDUCED });
+      ctx.restore(); ctx.globalAlpha = 1;
     }
 
     if (comet) {

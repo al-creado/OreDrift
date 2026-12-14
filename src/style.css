@@ -367,3 +367,7 @@ html.retro .vcard h3 { font-size: .95rem; }
 .vcard.locked .ring > * { color: var(--muted); }
 .vflav { margin: -2px 0 6px; font-size: .78rem; color: var(--muted); }
 .vcard .chip { max-width: 100%; white-space: normal; }
+
+/* ---------- SIPHON on the stage: a red glow at the edges that grows with its share ---------- */
+.siphon-glow { position: absolute; inset: 0; pointer-events: none; opacity: var(--siphon, 0); transition: opacity 1.2s; background: radial-gradient(ellipse at center, transparent 52%, rgba(255, 60, 100, .4) 100%); }
+@media (prefers-reduced-motion: reduce) { .siphon-glow { transition: none; } }

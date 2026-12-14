@@ -96,3 +96,13 @@ export function drawShip(ctx, id, opts) {
       poly(ctx, [[5, 0], [-4, 3.2], [-4, -3.2]], HULL);
   }
 }
+
+/** A SIPHON ship: dark, angular, with red lights. Faces +x, about 13 units long. opts: { t: seconds, reduced: bool } */
+export function drawSiphonShip(ctx, opts) {
+  const pulse = opts.reduced ? 1 : 0.7 + 0.3 * Math.sin(opts.t * 5);
+  poly(ctx, [[7, 0], [-2, -5.5], [-6, -3], [-4, 0], [-6, 3], [-2, 5.5]], '#241421');
+  ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 0.9; ctx.stroke();
+  poly(ctx, [[3, 0], [-2, -2.2], [-2, 2.2]], '#7a1f3a');
+  dot(ctx, -5.2, 0, 1.7, 'rgba(255,77,109,' + (0.45 + 0.5 * pulse).toFixed(2) + ')');
+  dot(ctx, 3.6, 0, 0.9, '#ffd9e0');
+}

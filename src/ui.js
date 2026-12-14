@@ -845,6 +845,8 @@ export function createUI(h) {
     ep.hidden = !evNow; if (evNow) { setText(ep, evNow.name); ep.title = evNow.desc; }
     const b = $('bonus'), bx = L.surveyMult(s) * L.achMult(s) * L.iapMult(s) - 1;
     if (bx >= 0.005) { b.hidden = false; setText(b, '+' + L.fmtPct(bx, 0) + ' bonus'); } else b.hidden = true;
+    const sg = (s.rival.share / RIVAL.max * 0.85).toFixed(2); // the stage's red edge glow follows SIPHON's share
+    if ($('siphon-glow').__v !== sg) { $('siphon-glow').__v = sg; $('siphon-glow').style.setProperty('--siphon', sg); }
     const rl2 = 1 - L.rivalMult(s), rpill = $('rivalpill'); // SIPHON's cut, shown only while it takes something
     if (rl2 >= 0.0005) { rpill.hidden = false; setText(rpill, 'SIPHON -' + L.fmtPct(rl2, 1)); } else rpill.hidden = true;
     const rl = h.retroLeft ? h.retroLeft() : 0, rp = $('retropill'); // 8-bit mode countdown
