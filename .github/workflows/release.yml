@@ -22,7 +22,9 @@ permissions:
 
 env:
   PACKAGE_NAME: com.al.oredrift
-  EXPECTED_SHA1_PREFIX: '18:13:0D:74'   # the upload key Google expects; stops a wrong keystore early
+  # The upload key Google expects (the first four bytes of its SHA1). Change it without touching code by setting the
+  # repository variable UPLOAD_KEY_SHA1_PREFIX when you replace the upload key (docs/RELEASING.md).
+  EXPECTED_SHA1_PREFIX: ${{ vars.UPLOAD_KEY_SHA1_PREFIX || '18:13:0D:74' }}
 
 jobs:
   release:

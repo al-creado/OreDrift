@@ -20,7 +20,8 @@ In GitHub: your repository, **Settings, Secrets and variables, Actions**.
 Optional **variable** (same page, Variables tab): `PLAY_TRACK`, the closed-testing track name. It defaults to `alpha`.
 If you made your own closed track, use its name from Play Console.
 
-The workflow refuses a keystore whose SHA1 does not start `18:13:0D:74` (the key Google expects for this app).
+The workflow refuses a keystore whose SHA1 does not start with the upload key Google expects for this app: `18:13:0D:74`
+by default, or whatever you set in the optional variable `UPLOAD_KEY_SHA1_PREFIX` after replacing the key (below).
 
 **The Google service account**
 1. In Google Cloud Console create a project (or use one), enable the **Google Play Android Developer API**, create a
@@ -43,6 +44,21 @@ The workflow refuses a keystore whose SHA1 does not start `18:13:0D:74` (the key
 The version name comes from the tag. The version code is 100 plus the run number, so it always goes up (and never
 collides with the older codes 1 to 9). `android/app/build.gradle` keeps its own numbers for local builds.
 
+## Replacing the upload key
+
+Google keeps the key your players' installs depend on (Play app signing), so only the *upload* key changes.
+1. Create the new keystore on your own computer and back it up somewhere safe (a lost key means doing this again):
+   `keytool -genkeypair -v -keystore upload-keystore-new.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+2. Export its certificate: `keytool -export -rfc -keystore upload-keystore-new.jks -alias upload -file upload_certificate.pem`
+3. Play Console, **Test and release, App integrity, App signing, Request upload key reset**. Give a reason and upload the
+   `.pem` file. Google emails you when it is approved (usually a few days) and says from when the new key works.
+   Do not upload with the new key before then.
+4. Get the new fingerprint: `keytool -list -v -keystore upload-keystore-new.jks -alias upload` and copy the **SHA1** line.
+   In GitHub, **Settings, Secrets and variables, Actions, Variables**, set `UPLOAD_KEY_SHA1_PREFIX` to its first four bytes
+   (for example `AB:CD:EF:01`). A fingerprint is public, so it is fine to share.
+5. Update the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to the new keystore.
+6. Run the dry run (below) before the next real release.
+
 ## Dry run (builds and signs, uploads nothing)
 
 **Actions, Release to closed testing, Run workflow**, type a version, leave **Upload** unticked. Use it to check the
@@ -50,7 +66,7 @@ secrets before the first real release. Ticking Upload sends it to Play like a ta
 
 ## If something fails
 - "The secret X is not set": add it as above.
-- "not the upload key Google expects": the keystore is not the original; use the one with the `18:13:0D:74` fingerprint.
+- "not the upload key Google expects": the keystore does not match the expected fingerprint. Use the registered upload key, or set `UPLOAD_KEY_SHA1_PREFIX` to the new key's prefix once Google has approved it.
 - A Play error about permissions: the service account has not been invited with release permission in Play Console, or
   the Android Publisher API is not enabled for its project.
 - "version code has already been used": a rare clash with an earlier manual upload; push another tag (the run number
