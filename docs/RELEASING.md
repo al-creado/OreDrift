@@ -50,8 +50,10 @@ Google keeps the key your players' installs depend on (Play app signing), so onl
 1. Create the new keystore on your own computer and back it up somewhere safe (a lost key means doing this again):
    `keytool -genkeypair -v -keystore upload-keystore-new.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
 2. Export its certificate: `keytool -export -rfc -keystore upload-keystore-new.jks -alias upload -file upload_certificate.pem`
-3. Play Console, **Test and release, App integrity, App signing, Request upload key reset**. Give a reason and upload the
-   `.pem` file. Google emails you when it is approved (usually a few days) and says from when the new key works.
+3. Play Console, **Protected with Play, Play Store protection, Manage Play app signing**, then in the *Upload key
+   certificate* section click **Request upload key reset** (older layouts: Release, Setup, App integrity, the *App signing*
+   tab). Give a reason and upload the `.pem` file. If the button is greyed out, the account owner or an admin has to
+   request it. Google emails you when it is approved (usually a few days) and says from when the new key works.
    Do not upload with the new key before then.
 4. Get the new fingerprint: `keytool -list -v -keystore upload-keystore-new.jks -alias upload` and copy the **SHA1** line.
    In GitHub, **Settings, Secrets and variables, Actions, Variables**, set `UPLOAD_KEY_SHA1_PREFIX` to its first four bytes
